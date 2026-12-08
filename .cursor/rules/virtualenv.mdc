@@ -1,0 +1,16 @@
+---
+description: Always run Python for this repo inside the project virtual environment
+alwaysApply: true
+---
+
+# Virtual environment
+
+Every Python command in this repo uses `.venv` at the repo root. Do not call system `python`, `pip`, or `pytest`.
+
+```
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m printfloor.main show
+```
+
+If `.venv` is missing, create it with `python -m venv .venv`, then install `requirements.txt` with the venv interpreter. After that, use only `.venv\Scripts\python.exe`.

@@ -1,0 +1,158 @@
+"""CLI. M0 loads the floor. M1 prints the findings table."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import argparse
+
+from printfloor.config import (
+    BED_PACK_FRACTION,
+    HORIZON_END,
+    ORIENTATION_POLICY,
+    ORIENTATION_POLICIES,
+    PLAN_START,
+    RUSH_POLICIES,
+    RUSH_POLICY,
+)
+from printfloor.loader import load_floor, load_overrides
+from printfloor.models import Machine, MachineInitial, Order, Overrides
+from printfloor.planner import PlanSettings, plan
+from printfloor.validate import format_capacity_table, render_findings, validate
+
+
+def render_show(
+    machines: tuple[Machine, ...],
+    orders: tuple[Order, ...],
+    overrides: Overrides,
+) -> str:
+    """Text dump of the parsed floor. Notes are printed, not interpreted."""
+
+    lines: list[str] = [
+        "Print-floor data (parsed, not scheduled)",
+        f"Plan start:  {PLAN_START:%Y-%m-%d %H:%M}",
+        f"Horizon end: {HORIZON_END:%Y-%m-%d %H:%M}",
+        f"use_alternatives: {overrides.use_alternatives} (recorded, not applied)",
+        "",
+        f"Machines ({len(machines)})",
+    ]
+    for machine in machines:
+        initial = overrides.machine_initial.get(machine.machine_id)
+        lines.extend(_format_machine(machine, initial))
+    lines.append("")
+    lines.append(f"Orders ({len(orders)})")
+    for order in orders:
+        lines.append(_format_order(order))
+    noted = sum(1 for order in orders if order.notes)
+    lines.extend(
+        [
+            "",
+            (
+                f"Parsed {len(machines)} machines and {len(orders)} orders. "
+                f"{noted} orders have notes. Status text was not parsed."
+            ),
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _format_machine(machine: Machine, initial: MachineInitial | None) -> list[str]:
+    envelope = (
+        f"{_num(machine.build_x_mm)} x {_num(machine.build_y_mm)} x {_num(machine.build_z_mm)} mm"
+    )
+    supported = "; ".join(machine.materials_supported)
+    if initial is None:
+        free = "MISSING from overrides.json"
+        reason = ""
+    else:
+        free = f"{initial.free_at:%Y-%m-%d %H:%M}"
+        reason = initial.blocked_reason
+    block = [
+        f"{machine.machine_id}  {machine.technology}  envelope {envelope}",
+        f"  loaded: {machine.material_loaded}",
+        f"  supported: {supported}",
+        f"  status: {machine.status_at_0800_mon}",
+        f"  free_at (transcribed, not parsed): {free}",
+    ]
+    if reason:
+        block.append(f"  blocked_reason: {reason}")
+    if machine.notes:
+        block.append(f"  notes: {machine.notes}")
+    return block
+
+
+def _format_order(order: Order) -> str:
+    bbox = f"{_num(order.bbox_x_mm)}x{_num(order.bbox_y_mm)}x{_num(order.bbox_z_mm)}"
+    tech = "|".join(order.allowed_technology)
+    note = order.notes if order.notes else "-"
+    return (
+        f"{order.order_id} | {order.customer} | {order.part_name} | qty={order.qty} | "
+        f"{order.material} | {order.finish} | {tech} | {bbox} mm | "
+        f"{_num(order.part_volume_cm3)} cm3 | due {order.due:%Y-%m-%d %H:%M} | "
+        f"{order.priority} | {note}"
+    )
+
+
+def _num(value: float) -> str:
+    if value == int(value):
+        return str(int(value))
+    return str(value)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Print-floor weekly planner")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("show", help="Print machines and orders loaded from data/")
+    sub.add_parser("validate", help="Print data-quality and feasibility findings")
+
+    plan_cmd = sub.add_parser("plan", help="Dispatch print builds and print a text gantt")
+    plan_cmd.add_argument("--scenario", default=None)
+    plan_cmd.add_argument("--rush-policy", default=RUSH_POLICY, choices=RUSH_POLICIES)
+    plan_cmd.add_argument("--packing-density", type=float, default=BED_PACK_FRACTION)
+    plan_cmd.add_argument("--orientation-policy", default=ORIENTATION_POLICY, choices=ORIENTATION_POLICIES)
+
+    replan = sub.add_parser("replan", help="Freeze the past and re-plan (later milestone)")
+    replan.add_argument("--now", required=True)
+    replan.add_argument("--event", action="append", default=[])
+
+    args = parser.parse_args(argv)
+    if args.command == "show":
+        machines, orders = load_floor()
+        overrides = load_overrides()
+        print(render_show(machines, orders, overrides))
+        return 0
+    if args.command == "validate":
+        machines, orders = load_floor()
+        overrides = load_overrides()
+        findings = validate(machines, orders, overrides)
+        print(render_findings(findings))
+        table = format_capacity_table(findings)
+        if table:
+            print()
+            print(table)
+        print(f"{len(orders)} orders kept.")
+        return 0
+    if args.command == "plan":
+        if not 0 < args.packing_density <= 1:
+            print("packing density must be between 0 and 1.", file=sys.stderr)
+            return 2
+        settings = PlanSettings(
+            rush_policy=args.rush_policy,
+            packing_density=args.packing_density,
+            orientation_policy=args.orientation_policy,
+        )
+        machines, orders = load_floor()
+        overrides = load_overrides()
+        print(plan(machines, orders, overrides, settings).report)
+        return 0
+    print(f"{args.command} is not implemented yet.", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

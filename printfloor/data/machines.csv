@@ -1,0 +1,7 @@
+machine_id,technology,build_x_mm,build_y_mm,build_z_mm,materials_supported,material_loaded,status_at_0800_mon,notes
+SLA-1,SLA,145,145,185,Standard Grey; Clear; Tough; High-Temp,Standard Grey,Idle,Resin tank swap takes 30 min
+SLA-2,SLA,145,145,185,Standard Grey; Clear; Tough; High-Temp,Tough,Printing internal R&D job until 10:30 (cannot be cancelled),Resin tank swap takes 30 min
+DLP-1,DLP,192,120,230,Rigid White; Flexible Black,Rigid White,Idle,Material vat swap takes 30 min
+SLS-1,SLS,340,340,600,PA12,PA12,Cooling previous build; free to unpack at 09:00,Cool-down happens inside the machine
+SLS-2,SLS,200,250,330,PA12; PA11; TPU,PA12,Idle,Changing material needs a full machine clean: 8 h
+MJF-1,MJF,380,284,380,PA12,PA12,Idle,"Has 2 build units: a finished build cools 6 h off-machine, so MJF-1 can start a new build straight away"

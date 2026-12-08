@@ -1,0 +1,41 @@
+order_id,customer,part_name,qty,material,finish,allowed_technology,bbox_x_mm,bbox_y_mm,bbox_z_mm,part_volume_cm3,due_date,due_time,priority,notes
+ORD-1001,Kestrel Robotics,Gripper finger,24,PA12,Bead-blast,SLS|MJF,88,22,35,14.2,2027-01-13,17:30,High,Key account
+ORD-1002,Orchid Jewels,Ring master pattern,30,Castable Wax,Raw,SLA,22,22,18,0.6,2027-01-12,17:30,Normal,
+ORD-1003,Vayu Drones,Motor mount,16,PA12,Dyed black,SLS|MJF,62,62,28,9.8,2027-01-12,17:30,Normal,
+ORD-1004,Tarang Audio,Speaker grille,6,Tough,Raw,SLA,120,120,8,22.5,2027-01-12,17:30,Normal,
+ORD-1005,Nimbus Medical Devices,Inhaler housing prototype,4,Standard Grey,Bead-blast,SLA,68,42,96,31.0,2027-01-08,17:30,High,Customer chasing - promised last Friday
+ORD-1006,Sahyadri Auto Components,Clip assembly jig,2,PA12,Raw,SLS|MJF,210,160,90,240.0,2027-01-14,17:30,Normal,
+ORD-1007,Lumen Lighting,Lens holder,40,Clear,Raw,SLA,34,34,12,4.1,2027-01-13,17:30,Normal,
+ORD-1008,Pixelforge Studios,Chess set pieces,32,Rigid White,Raw,DLP|SLA,28,28,62,9.5,2027-01-15,17:30,Normal,SLA in Standard Grey also acceptable
+ORD-1009,Banyan Dental Lab,Surgical guide,6,Clear,Raw,SLA,72,58,22,11.0,2027-01-13,17:30,High,
+ORD-1010,Indus EV,Connector cover,50,PA12,Raw,SLS|MJF,45,30,18,6.3,2027-01-13,17:30,Normal,
+ORD-1011,Quill Product Design,Wearable band,10,Flexible Black,Raw,DLP,160,24,6,7.2,2027-01-12,17:30,Normal,
+ORD-1012,Pixelforge Studios,Display figurine,12,Standard Grey,Sanded + painted,SLA,60,55,140,48.0,2027-01-13,17:30,Normal,
+ORD-1013,Corvid Labs,Sensor enclosure,8,PA12,Bead-blast,SLS|MJF,110,70,45,38.0,2027-01-12,17:30,Normal,
+ORD-1014,Helix Biotech,Pipette rack,5,High-Temp,Raw,SLA,140,90,40,62.0,2027-01-14,17:30,Normal,Must withstand autoclave
+ORD-1015,Saffron Toys,Toy car body,20,PA12,Dyed black,MJF,95,45,32,21.0,2027-01-14,17:30,Normal,
+ORD-1016,Kestrel Robotics,Cable chain link,120,PA12,Raw,SLS|MJF,30,18,14,2.2,2027-01-14,17:30,High,Key account
+ORD-1017,Meridian Aero,Air duct housing,1,PA12,Bead-blast,SLS|MJF,420,310,250,890.0,2027-01-15,17:30,Normal,
+ORD-1018,Vayu Drones,Propeller guard,8,PA12,Raw,SLS|MJF,230,230,30,64.0,2027-01-13,17:30,Normal,
+ORD-1019,Lumen Lighting,Lamp shade,8,PA12,Sanded + painted,MJF,180,180,150,140.0,2027-01-14,17:30,Normal,
+ORD-1020,Nimbus Medical Devices,Valve body,10,Tough,Raw,SLA,40,40,55,18.0,2027-01-12,17:30,High,
+ORD-1021,Sahyadri Auto Components,Dashboard vent,4,PA12,Sanded,SLS|MJF,160,70,60,85.0,2027-01-13,17:30,Normal,
+ORD-1022,Tarang Audio,Headphone yoke,12,PA12,Dyed black,SLS|MJF,80,20,15,5.5,2027-01-12,17:30,Normal,
+ORD-1023,Corvid Labs,Living-hinge clip,40,PA11,Raw,SLS,50,20,6,2.4,2027-01-13,17:30,Normal,
+ORD-1024,Banyan Dental Lab,Dental model,18,Rigid White,Raw,DLP,70,60,25,28.0,2027-01-12,17:30,Normal,
+ORD-1025,Quill Product Design,Phone stand,3,Standard Grey,Sanded,SLA,160,40,120,42.0,2027-01-13,17:30,Normal,
+ORD-1026,Quill Product Design,Remote control housing,10,Standard Grey,Sanded + painted,SLA,140,48,22,26.0,2027-01-14,17:30,Normal,
+ORD-1027,Indus EV,Charging port bezel,30,PA12,Bead-blast,SLS|MJF,70,50,20,12.0,2027-01-14,17:30,Normal,
+ORD-1028,Tarang Audio,Earbud tip,200,TPU,Raw,SLS,14,14,10,0.7,2027-01-14,17:30,Normal,
+ORD-1029,Helix Biotech,Microfluidic chip mould,4,Clear,Raw,SLA|DLP,75,25,10,9.0,2027-01-12,17:30,Normal,DLP Rigid White also acceptable
+ORD-1030,Saffron Toys,Puzzle box,15,PA12,Raw,SLS|MJF,60,60,60,48.0,2027-01-15,17:30,Normal,
+ORD-1031,Indus EV,Battery bracket prototype,1,PA12,Raw,SLS,180,120,280,410.0,2027-01-11,17:30,Rush,Customer specified SLS
+ORD-1032,Meridian Aero,Cabin clip,60,PA12,Raw,SLS|MJF,28,16,12,1.8,2027-01-13,17:30,Normal,
+ORD-1033,Kestrel Robotics,End-effector adapter,6,Tough,Bead-blast,SLA,65,65,40,28.0,2027-01-12,17:30,High,Key account
+ORD-1034,Lumen Lighting,Diffuser,20,Clear,Raw,SLA,55,55,15,10.5,2027-01-14,17:30,Normal,
+ORD-1035,Banyan Dental Lab,Surgical guide,6,Clear,Raw,SLA,72,58,22,11.0,2027-01-13,17:30,High,
+ORD-1036,Sahyadri Auto Components,Gear housing,6,PA12,Raw,SLS|MJF,120,120,80,165.0,2027-01-15,17:30,Normal,
+ORD-1037,Pixelforge Studios,Cosplay helmet shell (half),2,PA12,Sanded + painted,SLS|MJF,300,220,180,520.0,2027-01-15,17:30,Normal,
+ORD-1038,Vayu Drones,Camera gimbal arm,10,Tough,Raw,SLA,95,20,15,6.5,2027-01-12,17:30,Normal,
+ORD-1039,Corvid Labs,Robot wheel hub,12,PA12,Raw,MJF,70,70,30,24.0,2027-01-13,17:30,Normal,
+ORD-1040,Saffron Toys,Snap clip,500,PA12,Dyed black,SLS|MJF,12,8,4,0.15,2027-01-15,17:30,Normal,

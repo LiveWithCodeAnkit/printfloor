@@ -1,0 +1,45 @@
+{
+  "use_alternatives": false,
+  "alternatives": {
+    "ORD-1008": [
+      {
+        "tech": "SLA",
+        "material": "Standard Grey",
+        "needs_customer_confirmation": true
+      }
+    ],
+    "ORD-1029": [
+      {
+        "tech": "DLP",
+        "material": "Rigid White",
+        "needs_customer_confirmation": true
+      }
+    ]
+  },
+  "machine_initial": {
+    "SLA-1": {
+      "free_at": "2027-01-11T08:00",
+      "blocked_reason": ""
+    },
+    "SLA-2": {
+      "free_at": "2027-01-11T10:30",
+      "blocked_reason": "Printing an internal R&D job until 10:30; cannot be cancelled"
+    },
+    "DLP-1": {
+      "free_at": "2027-01-11T08:00",
+      "blocked_reason": ""
+    },
+    "SLS-1": {
+      "free_at": "2027-01-11T09:00",
+      "blocked_reason": "Cooling a previous build; free to unpack at 09:00. Contents are not treated as one of the open orders."
+    },
+    "SLS-2": {
+      "free_at": "2027-01-11T08:00",
+      "blocked_reason": ""
+    },
+    "MJF-1": {
+      "free_at": "2027-01-11T08:00",
+      "blocked_reason": ""
+    }
+  }
+}

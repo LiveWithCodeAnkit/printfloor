@@ -1,0 +1,9 @@
+[project]
+name = "printfloor"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.2", "matplotlib>=3.8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
