@@ -158,10 +158,19 @@ PRIORITY_BONUS_HOURS: dict[str, float] = {"Rush": 48.0, "High": 12.0, "Normal": 
 LATE_PENALTY_HOURS = 1.0
 
 # asap: the most urgent order may take a machine that is the only home of a
-# later order. defer: hold that machine for an order that can still finish.
-RushPolicy = Literal["asap", "defer"]
-RUSH_POLICY: RushPolicy = "defer"
-RUSH_POLICIES = ("asap", "defer")
+# later order. defer: refuse a build that would push a still-savable one-machine
+# order past its due. alt_machine: an order that can run elsewhere does not take
+# that only machine (the taller pose on the other machine). yield_long: a
+# one-part order that occupies its only machine for LONG_BUILD_HOURS or more
+# waits until other orders that fit there are placed, and may finish late.
+# There is no locked winner. `plan` with no policy re-scores the full week.
+RushPolicy = Literal["asap", "defer", "alt_machine", "yield_long"]
+RUSH_POLICIES = ("asap", "defer", "alt_machine", "yield_long")
+# Starting point for a single plan() call. `printfloor plan` with no flags
+# re-scores the week and may pick another policy. On this floor yield_long
+# beats defer: defer is the Saturday rush.
+RUSH_POLICY: RushPolicy = "yield_long"
+LONG_BUILD_HOURS = 24.0
 
 # Subtracted inside the urgency estimate. 0 until a reviewer names a real buffer.
 URGENCY_SAFETY_MARGIN_HOURS = 0.0

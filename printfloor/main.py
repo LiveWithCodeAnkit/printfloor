@@ -21,7 +21,7 @@ from printfloor.config import (
 )
 from printfloor.loader import load_floor, load_overrides
 from printfloor.models import Machine, MachineInitial, Order, Overrides
-from printfloor.planner import PlanSettings, plan
+from printfloor.planner import PlanSettings
 from printfloor.validate import format_capacity_table, render_findings, validate
 
 
@@ -110,11 +110,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("show", help="Print machines and orders loaded from data/")
     sub.add_parser("validate", help="Print data-quality and feasibility findings")
 
-    plan_cmd = sub.add_parser("plan", help="Dispatch print builds and print a text gantt")
+    plan_cmd = sub.add_parser("plan", help="Dispatch print builds, pack them, and score the sweep")
     plan_cmd.add_argument("--scenario", default=None)
-    plan_cmd.add_argument("--rush-policy", default=RUSH_POLICY, choices=RUSH_POLICIES)
-    plan_cmd.add_argument("--packing-density", type=float, default=BED_PACK_FRACTION)
-    plan_cmd.add_argument("--orientation-policy", default=ORIENTATION_POLICY, choices=ORIENTATION_POLICIES)
+    plan_cmd.add_argument("--rush-policy", default=None, choices=RUSH_POLICIES)
+    plan_cmd.add_argument("--packing-density", type=float, default=None)
+    plan_cmd.add_argument("--orientation-policy", default=None, choices=ORIENTATION_POLICIES)
 
     replan = sub.add_parser("replan", help="Freeze the past and re-plan (later milestone)")
     replan.add_argument("--now", required=True)
@@ -138,17 +138,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(orders)} orders kept.")
         return 0
     if args.command == "plan":
-        if not 0 < args.packing_density <= 1:
-            print("packing density must be between 0 and 1.", file=sys.stderr)
-            return 2
-        settings = PlanSettings(
-            rush_policy=args.rush_policy,
-            packing_density=args.packing_density,
-            orientation_policy=args.orientation_policy,
-        )
+        forced = None
+        if args.rush_policy is not None or args.packing_density is not None or args.orientation_policy is not None:
+            if args.packing_density is not None and not 0 < args.packing_density <= 1:
+                print("packing density must be between 0 and 1.", file=sys.stderr)
+                return 2
+            forced = PlanSettings(
+                rush_policy=args.rush_policy or RUSH_POLICY,
+                packing_density=args.packing_density if args.packing_density is not None else BED_PACK_FRACTION,
+                orientation_policy=args.orientation_policy or ORIENTATION_POLICY,
+            )
         machines, orders = load_floor()
         overrides = load_overrides()
-        print(plan(machines, orders, overrides, settings).report)
+        from printfloor.scoring import present
+
+        print(present(machines, orders, overrides, forced, Path("out") / "scenarios.csv"))
         return 0
     print(f"{args.command} is not implemented yet.", file=sys.stderr)
     return 2

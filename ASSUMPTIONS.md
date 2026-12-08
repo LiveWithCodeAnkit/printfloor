@@ -63,3 +63,17 @@ Append-only log. Later milestones add to this file; they do not quietly replace 
 26. **`OVERLOAD` compares one build with one machine.** The longest indivisible build is set against the longest single-machine window before the due time. The sum of the machines is a second number in the same row. An OK technology is still listed. Technician capacity is its own row and is not called a machine window.
 
 27. **A one-machine order does not lock that machine for the week.** Another build is refused there only when the owner can still finish and this build would push it past its due. Urgency uses the full order quantity, so a half-finished order does not drop behind a less urgent one and cause a material swap.
+
+28. **Lateness uses parts-ready.** This supersedes item 24 for the score. MJF adds the off-machine cool after unload. SLS does not add a second cool.
+
+29. **A foreign part is filler only when the build finishes that order or removes a later build of it.** This supersedes item 25. A one-part scrap of a large order does not get a slot.
+
+30. **A long exclusive order is quantity 1, one feasible machine, and occupancy of at least 24 h** (`LONG_BUILD_HOURS`). The threshold is not an order id. `yield_long` waits to place it. `alt_machine` will not put a different order on its machine when that other order has somewhere else to go.
+
+31. **Idle hours stop at Saturday 20:00.** The window starts at the machine's Monday free time. Time after the horizon is spill. Overlapping busy intervals are merged.
+
+32. **`use_alternatives` true takes the first offer** in overrides for that order and prints the order in that material. The order is kept. The report says confirmation is required.
+
+33. **Dye pooling on runs one shared batch at a time** for parts whose prep is already done. It does not wait for a later order to fill the 200. Pooling off keeps each order's batches to itself.
+
+34. **An order whose parts are ready after 17:00 and whose due is still that afternoon** is a technician-gap. The bench is closed, so the pack misses. That is labour-limited, not a print miss, when the parts themselves were ready before the due time.

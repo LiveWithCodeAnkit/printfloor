@@ -1,21 +1,24 @@
-"""Order-driven dispatch. No post-processing yet.
+"""Order-driven dispatch.
 
 Take the most urgent open order, put its next build on the feasible machine
-that finishes the remaining quantity soonest, then fill that build with other
-waiting parts of the same material when they fit at that height (decision 1).
-`rush_policy defer` will not spend the only machine of an order that can still
-unload by its due. `asap` will. M3 lateness is the print unload, not the pack.
+that finishes the remaining quantity soonest, then fill that build only when
+the extra parts finish their order or remove one of its later builds.
+`yield_long` lets a one-part order that occupies its only machine for a day or
+more wait. Lateness of a build is parts-ready versus due. MJF parts are ready
+after the off-machine cool.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from printfloor.config import (
     BED_PACK_FRACTION,
     BED_TECHS,
+    DYE_POOLING,
     HORIZON_END,
+    LONG_BUILD_HOURS,
     MJF_BUILD_UNITS,
     MJF_OFF_MACHINE_COOL_HOURS,
     ORIENTATION_POLICY,
@@ -59,6 +62,8 @@ class PlanSettings:
     packing_density: float = BED_PACK_FRACTION
     orientation_policy: str = ORIENTATION_POLICY
     cooldown_basis: CooldownBasis = SLS_COOLDOWN_BASIS
+    use_alternatives: bool = False
+    dye_pooling: str = DYE_POOLING
 
     def __post_init__(self) -> None:
         if self.rush_policy not in RUSH_POLICIES:
@@ -69,6 +74,8 @@ class PlanSettings:
             raise ValueError(f"unknown orientation_policy {self.orientation_policy!r}")
         if self.cooldown_basis not in ("full", "excl_warmup"):
             raise ValueError(f"unknown cooldown basis {self.cooldown_basis!r}")
+        if self.dye_pooling not in ("off", "on"):
+            raise ValueError(f"unknown dye_pooling {self.dye_pooling!r}")
 
 
 @dataclass(frozen=True)
@@ -110,6 +117,8 @@ def plan(
     """Schedule every feasible order. Infeasible orders are listed, not dropped."""
 
     settings = settings or PlanSettings()
+    if settings.use_alternatives:
+        orders = _substitute(orders, overrides)
     cursors = _init_cursors(machines, overrides)
     by_id = {order.order_id: order for order in orders}
     remaining: dict[str, int] = {}
@@ -146,6 +155,10 @@ def plan(
         else:
             pool = open_orders
             pool_name = "open"
+        filtered = _without_long_exclusive(pool, open_orders, machines, settings)
+        if len(filtered) != len(pool):
+            pool = filtered
+            pool_name = "ahead of a long one-part order"
         seed = min(pool, key=lambda order: (_slack(order, remaining[order.order_id], machines, settings), order.order_id))
         placed = _place_seed(
             seed,
@@ -195,21 +208,25 @@ def _place_seed(
         if owner is not None:
             blocked.append(f"{machine.machine_id} would push {owner} past its due")
             continue
-        unload = _dedicated_unload(cursor, seed, remaining[seed.order_id], settings)
-        if unload is None:
+        ready = _dedicated_ready(cursor, seed, remaining[seed.order_id], settings)
+        if ready is None:
             continue
-        candidates.append((unload, machine))
+        candidates.append((ready, machine))
     if not candidates:
         for machine in feasible:
-            unload = _dedicated_unload(
+            ready = _dedicated_ready(
                 _cursor_for(cursors, machine.machine_id), seed, remaining[seed.order_id], settings
             )
-            if unload is not None:
-                candidates.append((unload, machine))
+            if ready is not None:
+                candidates.append((ready, machine))
         if blocked and candidates:
             blocked.append("that hold was released because this order had nowhere else to go")
     if not candidates:
         return None
+    before = list(candidates)
+    candidates = _prefer_shared_machines(candidates, seed, open_orders, machines, settings)
+    if len(candidates) < len(before):
+        blocked.append("left the only machine of a long one-part order free for that order")
     _finish, machine = min(candidates, key=lambda item: (item[0], item[1].machine_id))
     cursor = _cursor_for(cursors, machine.machine_id)
     others = _fill_queue(seed, pool, remaining, machines, machine, settings)
@@ -313,6 +330,8 @@ def _pack_platform(
         other_fp = _policy_footprint(other, other_qty, machine, settings.orientation_policy)
         if other_fp is None:
             continue
+        saved_pieces = pieces
+        saved_height = height
         added = 0
         while added < other_qty:
             trial = _with_extra(pieces, other, added + 1)
@@ -328,6 +347,9 @@ def _pack_platform(
             added += 1
             height = new_height
             pieces = trial
+        if _kept_fill(other_qty, added, other_fp[3]) <= 0:
+            pieces = saved_pieces
+            height = saved_height
     area = 0.0
     footprints = _footprints(pieces, machine, settings.orientation_policy)
     if footprints:
@@ -364,12 +386,21 @@ def _pack_bed(
         if orient is None or orient.height_mm > height + 1e-6:
             continue
         other_volume = _bbox_mm3(other)
-        added = 0
-        while added < other_qty and used + other_volume <= budget + 1e-6:
-            added += 1
-            used += other_volume
-        if added:
-            pieces.append((other, added))
+        room = int((budget + 1e-6 - used) // other_volume) if other_volume > 0 else 0
+        added = min(other_qty, max(0, room))
+        own = bed_chunk_size(
+            other.bbox_x_mm,
+            other.bbox_y_mm,
+            other.bbox_z_mm,
+            other_qty,
+            machine,
+            settings.packing_density,
+        )
+        per_build = own[0] if own is not None else other_qty
+        keep = _kept_fill(other_qty, added, per_build)
+        if keep:
+            pieces.append((other, keep))
+            used += keep * other_volume
     envelope = xy * machine.build_z_mm
     return pieces, height, (used / envelope if envelope else 0.0)
 
@@ -463,27 +494,43 @@ def _apply(cursor: _Cursor, material: str, height: float, settings: PlanSettings
     return _Timed(changeover_start, changeover_end, start, print_end, unload, units[unit_index], updated)
 
 
-def _dedicated_unload(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings) -> datetime | None:
-    """Unload time if this machine runs the remaining quantity and nothing else."""
+def _chunk_take(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings) -> tuple[int, float] | None:
+    packed = _pack(order, qty, [], cursor, settings)
+    if packed is None:
+        return None
+    pieces, height, _fill = packed
+    took = sum(count for piece, count in pieces if piece.order_id == order.order_id)
+    if took < 1:
+        return None
+    return took, height
+
+
+def _dedicated_ready(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings) -> datetime | None:
+    """Parts-ready time if this machine runs the remaining quantity and nothing else."""
 
     clone = cursor.clone()
     left = qty
     last: datetime | None = None
-    for _ in range(qty + 2):
-        if left <= 0:
-            return last
-        packed = _pack(order, left, [], clone, settings)
-        if packed is None:
+    known = _chunk_take(clone, order, left, settings)
+    if known is None:
+        return None
+    took, height = known
+    steps = 0
+    while left > 0:
+        steps += 1
+        if steps > qty + 2:
             return None
-        pieces, height, _fill = packed
-        took = sum(count for piece, count in pieces if piece.order_id == order.order_id)
-        if took < 1:
-            return None
+        if left < took:
+            known = _chunk_take(clone, order, left, settings)
+            if known is None:
+                return None
+            took, height = known
+        use = min(took, left)
         timed = _apply(clone, order.material, height, settings)
         clone = timed.cursor
-        left -= took
-        last = timed.unload
-    return None
+        left -= use
+        last = timed.parts_ready
+    return last
 
 
 def _reason(
@@ -527,15 +574,20 @@ def _reason(
             f"unload {_clock(timed.unload)}, due {_clock(seed.due)}."
         )
     )
-    if timed.unload > seed.due:
-        late = (timed.unload - seed.due).total_seconds() / 3600
-        sentences.append(f"Unload is {late:.2f} h after the due time.")
-    elif timed.unload > HORIZON_END:
-        sentences.append("Unload is after the Saturday horizon.")
+    if timed.parts_ready > seed.due:
+        late = (timed.parts_ready - seed.due).total_seconds() / 3600
+        cooling = ""
+        if timed.cursor.cool_hours > 0:
+            cooling = f" (unload {_clock(timed.unload)} plus {timed.cursor.cool_hours:g} h cooling)"
+        sentences.append(f"Parts are ready {_clock(timed.parts_ready)}{cooling}, {late:.2f} h after the due time.")
+    elif timed.parts_ready > HORIZON_END:
+        sentences.append("Parts are ready after the Saturday horizon.")
     extras = [f"{order.order_id}:{count}" for order, count in pieces if order.order_id != seed.order_id]
     if extras:
         sentences.append(
-            "Also in this build: " + ", ".join(extras) + ". They share the material and fit at this height."
+            "Also in this build: "
+            + ", ".join(extras)
+            + ". Each of those orders finishes here, or the split removes one of its later builds."
         )
     else:
         sentences.append("No other waiting part fit in this build at this height.")
@@ -561,7 +613,8 @@ def _render(
         ),
         (
             "Objective: weight × (1 h + late hours) for each late order. On time scores 0. "
-            "M3 lateness is print unload versus due. Technician packing is not included yet."
+            "Lateness is parts-ready versus due. MJF parts are ready at unload plus the off-machine cool. "
+            "SLS cool-down is already inside the occupancy, so those parts are ready at unload."
         ),
         "",
         _conflict_report(machines, orders, overrides, settings, builds),
@@ -579,6 +632,11 @@ def _render(
             lines.append(f"{order_id}  {reason}")
     else:
         lines.append("Every order was scheduled.")
+    lines.append("")
+    lines.append(_spill_text(builds))
+    if settings.use_alternatives:
+        lines.append("")
+        lines.extend(_alternative_lines(orders, overrides))
     lines.append("")
     lines.append(_machine_summary(machines, builds))
     return "\n".join(lines)
@@ -620,7 +678,7 @@ def _conflict_report(
         alt = min(
             alt_homes,
             key=lambda machine: (
-                _dedicated_unload(_cursor_for(cursors, machine.machine_id), rival, rival.qty, settings)
+                _dedicated_ready(_cursor_for(cursors, machine.machine_id), rival, rival.qty, settings)
                 or datetime.max,
                 machine.machine_id,
             ),
@@ -712,7 +770,7 @@ def _run_sequence(cursor: _Cursor, sequence: tuple[Order, ...], settings: PlanSe
 def _pair_score(pair: tuple[Order, ...], builds: list[Build]) -> float:
     rows: list[tuple[str, float]] = []
     for order in pair:
-        owned = [build.unload for build in builds if build.unload and _has(build, order.order_id)]
+        owned = [build.parts_ready for build in builds if build.parts_ready and _has(build, order.order_id)]
         if not owned:
             rows.append((order.priority, 1e6))
             continue
@@ -819,6 +877,143 @@ def _init_cursors(machines: tuple[Machine, ...], overrides: Overrides) -> list[_
     return cursors
 
 
+def _substitute(orders: tuple[Order, ...], overrides: Overrides) -> tuple[Order, ...]:
+    """Use the first offered material. The report says the customer must confirm."""
+
+    updated: list[Order] = []
+    for order in orders:
+        offers = overrides.alternatives.get(order.order_id, ())
+        if not offers:
+            updated.append(order)
+            continue
+        offer = offers[0]
+        updated.append(replace(order, material=offer.material, allowed_technology=(offer.tech,)))
+    return tuple(updated)
+
+
+def _alternative_lines(orders: tuple[Order, ...], overrides: Overrides) -> list[str]:
+    lines = ["Customer confirmation is required for these substitutions:"]
+    for order in orders:
+        offers = overrides.alternatives.get(order.order_id, ())
+        if not offers:
+            continue
+        offer = offers[0]
+        if order.material == offer.material and offer.tech in order.allowed_technology:
+            lines.append(f"{order.order_id}  {offer.tech} / {offer.material}")
+    if len(lines) == 1:
+        lines.append("No order had an offer in overrides.")
+    return lines
+
+
+def _spill_text(builds: tuple[Build, ...]) -> str:
+    spilled = [
+        build
+        for build in builds
+        if build.parts_ready is not None and build.parts_ready > HORIZON_END
+    ]
+    if not spilled:
+        return "Every scheduled build is ready by Saturday 2027-01-16 20:00."
+    lines = [
+        "This does not finish inside the week. The horizon is Saturday 2027-01-16 20:00.",
+        "Work that spills past that horizon:",
+    ]
+    for build in spilled:
+        lines.append(
+            f"  {build.build_id}  {build.machine_id}  ready {_clock(build.parts_ready)}  {_contents(build)}"
+        )
+    return "\n".join(lines)
+
+
+def _kept_fill(remaining_qty: int, added: int, per_build: int) -> int:
+    """Keep filler only when this build finishes the order or drops a later build.
+
+    A one-part scrap of a large order does neither: the last part is still as
+    late as if those parts had stayed together.
+    """
+
+    if added <= 0 or per_build < 1:
+        return 0
+    if added >= remaining_qty:
+        return remaining_qty
+    kept_builds = (remaining_qty + per_build - 1) // per_build
+    rest_builds = (remaining_qty - added + per_build - 1) // per_build
+    if rest_builds < kept_builds:
+        return added
+    return 0
+
+
+def is_long_exclusive(order: Order, machines: tuple[Machine, ...], settings: PlanSettings) -> bool:
+    """One part, one machine, occupancy at least LONG_BUILD_HOURS. Not an order id."""
+
+    if order.qty != 1:
+        return False
+    feasible = _feasible(order, machines)
+    if len(feasible) != 1:
+        return False
+    hours = minimum_occupancy_hours(
+        order,
+        feasible[0],
+        settings.orientation_policy,
+        settings.packing_density,
+    )
+    return hours is not None and hours + 1e-9 >= LONG_BUILD_HOURS
+
+
+def _without_long_exclusive(
+    pool: list[Order],
+    open_orders: list[Order],
+    machines: tuple[Machine, ...],
+    settings: PlanSettings,
+) -> list[Order]:
+    if settings.rush_policy != "yield_long":
+        return pool
+    hogs = [order for order in open_orders if is_long_exclusive(order, machines, settings)]
+    if not hogs:
+        return pool
+    hog_ids = {order.order_id for order in hogs}
+    hog_machines = {
+        _feasible(order, machines)[0].machine_id
+        for order in hogs
+        if len(_feasible(order, machines)) == 1
+    }
+    someone_else = any(
+        order.order_id not in hog_ids
+        and any(machine.machine_id in hog_machines for machine in _feasible(order, machines))
+        for order in open_orders
+    )
+    if not someone_else:
+        return pool
+    kept = [order for order in pool if order.order_id not in hog_ids]
+    return kept or pool
+
+
+def _prefer_shared_machines(
+    candidates: list[tuple[datetime, Machine]],
+    seed: Order,
+    open_orders: list[Order],
+    machines: tuple[Machine, ...],
+    settings: PlanSettings,
+) -> list[tuple[datetime, Machine]]:
+    """alt_machine: do not take the only machine of a long one-part order.
+
+    Other exclusive orders (a material that fits on one machine only) do not
+    count. If they did, every candidate would be somebody's only machine and
+    the order would stay on the earliest one.
+    """
+
+    if settings.rush_policy != "alt_machine" or len(candidates) < 2:
+        return candidates
+    hog_machines = {
+        _feasible(order, machines)[0].machine_id
+        for order in open_orders
+        if order.order_id != seed.order_id and is_long_exclusive(order, machines, settings)
+    }
+    if not hog_machines:
+        return candidates
+    shared = [(ready, machine) for ready, machine in candidates if machine.machine_id not in hog_machines]
+    return shared or candidates
+
+
 def _feasible(order: Order, machines: tuple[Machine, ...]) -> list[Machine]:
     found: list[Machine] = []
     for machine in machines:
@@ -869,7 +1064,7 @@ def _savable(
         cursor = _cursor_for(cursors, machine.machine_id)
         if _blocked_owner(order, qty, cursor, open_orders, remaining, machines, settings) is not None:
             continue
-        unload = _dedicated_unload(cursor, order, qty, settings)
+        unload = _dedicated_ready(cursor, order, qty, settings)
         if unload is not None and unload <= order.due:
             return True
     return False
@@ -901,7 +1096,7 @@ def _blocked_owner(
         feasible = _feasible(order, machines)
         if len(feasible) != 1 or feasible[0].machine_id != machine_id:
             continue
-        unload = _dedicated_unload(cursor, order, remaining[order.order_id], settings)
+        unload = _dedicated_ready(cursor, order, remaining[order.order_id], settings)
         if unload is not None and unload <= order.due:
             live.append(order)
     if not live:
@@ -910,7 +1105,7 @@ def _blocked_owner(
     if after is None:
         return None
     for order in live:
-        later = _dedicated_unload(after, order, remaining[order.order_id], settings)
+        later = _dedicated_ready(after, order, remaining[order.order_id], settings)
         if later is None or later > order.due:
             return order.order_id
     return None

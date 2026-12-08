@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from printfloor.loader import load_floor, load_overrides
 from printfloor.models import Machine, MachineInitial, Order, Overrides
@@ -40,6 +40,14 @@ def test_defer_keeps_the_only_machine_and_asap_gives_it_to_the_rush():
     assert "2065.50" in deferred.report
     assert "5150.00" in deferred.report
     assert "11550.00" in deferred.report
+    for build in rushed.builds:
+        if build.technology == "MJF":
+            assert build.unload is not None and build.parts_ready is not None
+            assert build.parts_ready == build.unload + timedelta(hours=6)
+    covers = [count for build in deferred.builds for oid, count in build.contents if oid == "ORD-1010"]
+    clips = [count for build in deferred.builds for oid, count in build.contents if oid == "ORD-1040"]
+    assert covers == [50]
+    assert clips and max(clips) > 1 and len(clips) < 7
 
 
 def test_every_feasible_order_is_placed_once_and_every_build_has_a_reason():
@@ -74,6 +82,30 @@ def test_every_feasible_order_is_placed_once_and_every_build_has_a_reason():
             earlier_end = earlier.unload
             later_start = later.changeover_start or later.start
             assert earlier_end <= later_start
+
+
+def test_yield_long_waits_and_alt_machine_uses_the_taller_pose():
+    machines, orders = load_floor()
+    overrides = load_overrides()
+    released = plan(machines, orders, overrides, PlanSettings(rush_policy="yield_long"))
+    hog = _first(released, "ORD-1017")
+    earlier = [
+        build
+        for build in released.builds
+        if build.machine_id == hog.machine_id
+        and build.start is not None
+        and hog.start is not None
+        and build.start < hog.start
+        and all(order_id != "ORD-1017" for order_id, _count in build.contents)
+    ]
+    assert earlier
+    assert hog.start > datetime(2027, 1, 11, 9, 0)
+
+    alternate = plan(machines, orders, overrides, PlanSettings(rush_policy="alt_machine"))
+    rush = _first(alternate, "ORD-1031")
+    assert rush.machine_id == "SLS-2"
+    assert rush.height_mm == 280
+    assert rush.start == datetime(2027, 1, 11, 8, 0)
 
 
 def test_packing_density_changes_the_scheduled_height():

@@ -1,5 +1,7 @@
 # AGENT_PLAN.md — Print-Floor Scheduler (Python)
 
+The choices the code actually runs are in `DECISIONS.md`. Where this file still describes a lexicographic objective (§4.1), a machine-first loop (§4.3), a 35% lift on every powder build, or lowest-height as the only SLA pose, `DECISIONS.md` is the authority.
+
 You are a senior engineer building a **take-home prototype**: a weekly production planner for a 3D-printing service bureau. Read `README.md`, `machines.csv`, `orders.csv` first. Then follow this plan **milestone by milestone**. After each milestone: run tests, show me the output, and wait for my "go" before the next one.
 
 **Judging criteria (design for these):** clear problem breakdown, noticing data problems, questioning assumptions, explicit trade-offs, explainable output. A simple, correct, explainable planner beats a clever one. No black-box solvers.

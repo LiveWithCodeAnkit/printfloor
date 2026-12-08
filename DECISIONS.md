@@ -55,6 +55,18 @@ Each line is the choice, then the alternative that was rejected.
 
 13. **The SLS-1 contest is reported as three options, then the plan says which one it ran.** A: the rush first on the only machine, then the part that fits nowhere else. B: that part keeps the only machine, and the rush uses its other machine. C: the unique part first, and the rush waits for the same machine. The weighted sum scores only that pair, from print unload to due. On this floor the sum prefers A. `defer` still runs the option that keeps the only machine, because the sum does not count the other work that machine's alternative would have done.
 
+14. **Lateness is parts-ready, not unload.** MJF parts are ready at unload plus the 6 h off-machine cool. SLS cool-down is already inside the occupancy, so those parts are ready at unload. An order the unload clock calls on time can still be late after cooling. The empty-floor pair scores stay 2065.50 / 5150.00 / 11550.00 because that pair is SLS and ready equals unload.
+
+15. **There is no locked `rush_policy` default.** The full week is scored for `asap`, `defer`, `alt_machine`, and `yield_long`, and for both orientation policies. `alt_machine` sends an order that can run elsewhere off the only machine of a one-part order whose occupancy is at least 24 h (the 280 mm pose). `yield_long` places that one-part order after other work that fits on its machine, and lets it finish late. The printed plan is the lowest packed-time score. `defer` is the Saturday rush and is not the default. Decision 12 recorded `defer` before this full-week score existed.
+
+16. **Filler parts join a build only when that build finishes their order, or the split removes one of their later builds.** A single leftover part stays with the order's own build. Decision 1 still fills a build; it does not scatter a large order for a gap of one.
+
+17. **The sweep writes `out/scenarios.csv`.** Axes that change the print are rush policy, orientation, SLS cool-down basis, and packing density, crossed as rush × orientation and then the other axes on the winner. Dye pooling and `use_alternatives` are on that winner. `use_alternatives` true replaces the order with the first offer in overrides and the report says the customer must confirm. The file is generated, not a source file.
+
+18. **Work past Saturday 2027-01-16 20:00 is spill.** The horizon is not extended. The report names the builds that are ready after it.
+
+19. **Technicians are scheduled after the print plan.** Three people, atomic blocks, lunch, dye per order unless pooling is on, QC after that order's parts. An order is print-limited when the parts are not ready by the due time, or a free bench at parts-ready would still miss. It is labour-limited when that free bench would have made the due and the queue did not. Idle hours are the gaps from each machine's Monday free time to Saturday 20:00. Busy time outside that window is not idle.
+
 ### Not decided yet
 
 Campaign timing for PA11 and TPU, and whether a 70-minute paint block is the right atomic unit, wait for a later milestone. M3 pays a material change when the loaded material differs. It does not yet batch PA11 and TPU to avoid a second clean.
