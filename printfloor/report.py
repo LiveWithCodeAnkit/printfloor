@@ -43,7 +43,16 @@ def write_outputs(
     summary = _summary_md(published, scored, gap, reorder_note, late_before, late_after, by_outcome)
     (out_dir / "summary.md").write_text(summary, encoding="utf-8")
     note = _recommendations(
-        orders, published, scored, scenarios, gap, reorder_note, by_outcome, published.builds
+        machines,
+        orders,
+        overrides,
+        published,
+        scored,
+        scenarios,
+        gap,
+        reorder_note,
+        by_outcome,
+        published.builds,
     )
     (out_dir / "recommendations.md").write_text(note, encoding="utf-8")
     (out_dir.parent / "recommendations.md").write_text(note, encoding="utf-8")
@@ -291,7 +300,9 @@ def _summary_md(published, scored, gap, reorder_note, late_before, late_after, b
         f"Late count before that reorder: {late_before}. After: {late_after}.",
         "",
         f"Lowest capped score among the same README settings: {scored.rush_policy}, {scored.orientation_policy}, late {scored.late_packed}, score {scored.packed_score:.2f}.",
-        "The score caps each order at 24 late hours. Density 0.40 is not eligible.",
+        "Each late order scores weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24). Density 0.40 is not eligible.",
+        "Powder machines are carrying about one and a half weeks more work than this week holds. On the chart, SLS-1, SLS-2, and MJF-1 run on time through Friday morning and are late after that.",
+        "fill_% on a powder build is bounding-box volume / (build height × bed area). The README 35% is that number when a build holds two or more parts. A platform build's fill_% is footprint area / platform area.",
         "",
         _hours_text(gap),
         "",
@@ -302,7 +313,9 @@ def _summary_md(published, scored, gap, reorder_note, late_before, late_after, b
     return "\n".join(lines) + "\n"
 
 
-def _recommendations(orders, published, scored, scenarios, gap, reorder_note, by_outcome, builds) -> str:
+def _recommendations(
+    machines, orders, overrides, published, scored, scenarios, gap, reorder_note, by_outcome, builds
+) -> str:
     by_order = {order.order_id: order for order in orders}
     both = set(published.packed_late_ids) & set(scored.packed_late_ids)
     rush_both = []
@@ -316,7 +329,7 @@ def _recommendations(orders, published, scored, scenarios, gap, reorder_note, by
         "The printed schedule is the one with the fewest late orders, inside the README: packing 35%, SLS cool-down equal to the full print, and no customer substitution.",
         f"It is `{published.rush_policy}` with `{published.orientation_policy}`. Late orders: {published.late_packed}. Capped score: {published.packed_score:.2f}.",
         f"The lowest capped score in that same legal set is `{scored.rush_policy}` / `{scored.orientation_policy}`, late {scored.late_packed}, score {scored.packed_score:.2f}.",
-        "Hours past 24 do not raise the score. A plan that is late either way must not win by making the lateness shorter on one Rush order and longer on everyone else.",
+        "Past 24 h the score still rises, at 0.05 per hour times the weight. That is too small to justify making another order late. It is large enough that 150 h late costs more than 30 h late.",
         reorder_note,
         "",
     ]
@@ -363,6 +376,17 @@ def _recommendations(orders, published, scored, scenarios, gap, reorder_note, by
     else:
         lines.append(f"{labour} orders are labour-limited. An extra technician-hour after 17:00 can move those, and only those.")
     lines.extend(_outsource_lines(orders, builds, by_outcome))
+    lines.append("")
+    lines.append(
+        "fill_% in builds.csv is not the full-machine envelope. On a powder build it is bounding-box "
+        "volume divided by that build's height times the bed area, written as a percent. The README "
+        "35% is this number for a build of two or more parts. A single part may sit above or below 35. "
+        "On a platform build it is footprint area divided by the platform area, which is a different ratio."
+    )
+    lines.append("")
+    from printfloor.what_if import removal_lines
+
+    lines.extend(removal_lines(machines, orders, overrides, published, by_outcome.values()))
     lines.append("")
     lines.append("## Questions that move the plan")
     lines.append("")
@@ -442,11 +466,22 @@ def _question_lines(scenarios: list[Scenario], published: Scenario) -> list[str]
             continue
         seen.add(label)
         lines.append(
-            f"- {label}: late orders {item.late_packed} versus {base.late_packed} on the legal plan, "
-            f"capped score {item.packed_score:.0f} versus {base.packed_score:.0f}."
+            f"- {label}: {item.late_packed} late orders, score {item.packed_score:.0f}. "
+            f"The printed plan has {published.late_packed} late orders, score {published.packed_score:.0f}."
         )
         if len(lines) == 3:
             break
+    for item in scenarios:
+        if abs(item.late_tail_eps) > 1e-9:
+            continue
+        if item.rush_policy != published.rush_policy or item.orientation_policy != published.orientation_policy:
+            continue
+        lines.append(
+            f"- Tail slope 0 on the same builds: {item.late_packed} late orders, score {item.packed_score:.0f}. "
+            f"Slope 0.05 on those builds is {base.late_packed} late, score {base.packed_score:.0f}. "
+            f"The printed plan, after the reorder, has {published.late_packed} late orders."
+        )
+        break
     return lines
 
 
@@ -463,6 +498,11 @@ def _sens_label(item: Scenario, base: Scenario) -> str:
         return f"Late-hour cap {item.late_cap:.0f} h instead of {base.late_cap:.0f} h"
     if item.weight_profile != base.weight_profile:
         return f"Priority weights `{item.weight_profile}` instead of `{base.weight_profile}`"
+    if abs(item.late_tail_eps - base.late_tail_eps) > 1e-9:
+        return (
+            f"Tail slope {item.late_tail_eps:g} instead of {base.late_tail_eps:g} "
+            "(same builds, rescored; the late count does not move)"
+        )
     return f"{item.rush_policy} / {item.orientation_policy}"
 
 

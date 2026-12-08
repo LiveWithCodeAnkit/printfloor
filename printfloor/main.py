@@ -121,6 +121,11 @@ def main(argv: list[str] | None = None) -> int:
     replan.add_argument("--event", action="append", default=[])
     replan.add_argument("--schedule", default="out/schedule.json")
 
+    what_if = sub.add_parser("what_if", help="Plan again with one order left off the floor")
+    what_if.add_argument("action", choices=["remove"])
+    what_if.add_argument("order_id")
+    what_if.add_argument("--schedule", default="out/schedule.json")
+
     args = parser.parse_args(argv)
     if args.command == "show":
         machines, orders = load_floor()
@@ -172,6 +177,40 @@ def main(argv: list[str] | None = None) -> int:
         diff_path.parent.mkdir(parents=True, exist_ok=True)
         diff_path.write_text(text, encoding="utf-8")
         print(text)
+        return 0
+    if args.command == "what_if":
+        from printfloor.replan import _settings, load_schedule
+        from printfloor.what_if import plan_without
+
+        schedule_path = Path(args.schedule)
+        if not schedule_path.exists():
+            print("No schedule yet. Run plan first.", file=sys.stderr)
+            return 2
+        schedule = load_schedule(schedule_path)
+        machines, orders = load_floor()
+        overrides = load_overrides()
+        if not any(order.order_id == args.order_id for order in orders):
+            print(f"No order {args.order_id}.", file=sys.stderr)
+            return 2
+        settings = _settings(schedule)
+        revised = plan_without(machines, orders, overrides, settings, args.order_id)
+        baseline_late = [
+            row["order_id"]
+            for row in schedule.get("orders", [])
+            if row.get("kind") != "unscheduled" and float(row.get("late_hours", 0)) > 1e-9
+        ]
+        was = args.order_id in baseline_late
+        saved = sorted(set(baseline_late) - {args.order_id} - set(revised.late_ids))
+        newly = sorted(set(revised.late_ids) - set(baseline_late))
+        place = "was late" if was else "was on time"
+        saved_text = ", ".join(saved) if saved else "none"
+        newly_text = ", ".join(newly) if newly else "none"
+        print(
+            f"Remove {args.order_id} ({place} on the printed plan, {len(baseline_late)} late). "
+            f"Same rules again: {revised.late_packed} late, score {revised.packed_score:.2f}. "
+            f"Previously late orders that finish on time: {saved_text}. "
+            f"Orders that become late: {newly_text}."
+        )
         return 0
     print(f"{args.command} is not implemented yet.", file=sys.stderr)
     return 2

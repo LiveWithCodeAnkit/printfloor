@@ -1,0 +1,45 @@
+order_id,severity,code,message
+ORD-1019,error,CANNOT_MEET_DUE,"Alone on MJF-1, with no queue, the earliest packed time is 2027-01-15 15:21, after due 2027-01-14 17:30. 4 build(s), height 258 mm, print 19.56 h, machine occupied 19.56 h."
+ORD-1031,error,CANNOT_MEET_DUE,"Alone on SLS-1, with no queue, the earliest packed time is 2027-01-12 13:11, after due 2027-01-11 17:30. 1 build(s), height 120 mm, print 14.00 h, machine occupied 28.00 h. SLS cool-down basis is full."
+ORD-1002,error,NO_MACHINE_MATERIAL,No allowed machine supports Castable Wax.
+ORD-1005,error,PAST_DUE,Due 2027-01-08 17:30 is before the plan start 2027-01-11 08:00.
+ORD-1004,warn,FITS_ONE_PER_BUILD,"Under lowest_height, only one part fits on SLA-1 (120 x 120 mm, height 8 mm), SLA-2 (120 x 120 mm, height 8 mm) with a 2 mm gap, so quantity 6 needs 6 builds."
+ORD-1014,warn,FITS_ONE_PER_BUILD,"Under lowest_height, only one part fits on SLA-1 (140 x 90 mm, height 40 mm), SLA-2 (140 x 90 mm, height 40 mm) with a 2 mm gap, so quantity 5 needs 5 builds."
+ORD-1017,warn,FITS_ONLY_ROTATED,"Fits only on another face: SLS-1 with height 420 mm (stated height 250 mm does not fit). One part is over 35% of the SLS-1 envelope by bounding box, but it is still accepted because the axes fit."
+ORD-1025,warn,FITS_ONLY_ROTATED,Fits only on another face: SLA-1 with height 160 mm (stated height 120 mm does not fit). SLA-2 with height 160 mm (stated height 120 mm does not fit).
+ORD-1012,warn,HUGE_ORDER,"Capacity risk: post-processing is 898 technician-minutes, over one 480-minute technician-day."
+ORD-1016,warn,HUGE_ORDER,Capacity risk: quantity 120 is over 100.
+ORD-1019,warn,HUGE_ORDER,"Capacity risk: post-processing is 578 technician-minutes, over one 480-minute technician-day."
+ORD-1026,warn,HUGE_ORDER,"Capacity risk: post-processing is 750 technician-minutes, over one 480-minute technician-day."
+ORD-1028,warn,HUGE_ORDER,Capacity risk: quantity 200 is over 100.
+ORD-1040,warn,HUGE_ORDER,"Capacity risk: quantity 500 is over 100; post-processing is 690 technician-minutes, over one 480-minute technician-day."
+ORD-1008,warn,MATERIAL_TECH_MISMATCH,Allowed technology SLA has no machine that supports Rigid White. DLP can.
+ORD-1029,warn,MATERIAL_TECH_MISMATCH,Allowed technology DLP has no machine that supports Clear. SLA can.
+ORD-1007,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before Clear; SLA-2 is loaded with Tough and needs 30 min before Clear.
+ORD-1009,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before Clear; SLA-2 is loaded with Tough and needs 30 min before Clear.
+ORD-1011,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. DLP-1 is loaded with Rigid White and needs 30 min before Flexible Black.
+ORD-1014,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before High-Temp; SLA-2 is loaded with Tough and needs 30 min before High-Temp.
+ORD-1023,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLS-2 is loaded with PA12 and needs 8 hours before PA11.
+ORD-1028,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLS-2 is loaded with PA12 and needs 8 hours before TPU.
+ORD-1029,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before Clear; SLA-2 is loaded with Tough and needs 30 min before Clear.
+ORD-1034,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before Clear; SLA-2 is loaded with Tough and needs 30 min before Clear.
+ORD-1035,warn,NEEDS_CHANGEOVER,Every feasible machine needs a material change. SLA-1 is loaded with Standard Grey and needs 30 min before Clear; SLA-2 is loaded with Tough and needs 30 min before Clear.
+MJF,warn,OVERLOAD,"By 2027-01-14 17:30, MJF: longest indivisible build is 19.56 h and the longest single-machine window is 81.5 h on MJF-1 (fits). That build fits inside a single machine's window. Pooled work that cannot move off MJF needs 89.64 machine-hours against 81.5 machine-hours (short 8.14). Hours use best_throughput on SLA/DLP, geometric height for a one-part powder build, and SLS cool-down basis full. At most one changeover is counted in the pooled total. Past-due orders are excluded."
+SLS,warn,OVERLOAD,"By 2027-01-11 17:30, SLS: longest indivisible build is 28 h and the longest single-machine window is 9.5 h on SLS-2 (short 18.5). No single machine's window covers that build before the due time. Pooled work that cannot move off SLS needs 28 machine-hours against 18 machine-hours (short 10). Hours use best_throughput on SLA/DLP, geometric height for a one-part powder build, and SLS cool-down basis full. At most one changeover is counted in the pooled total. Past-due orders are excluded."
+ORD-1009,warn,POSSIBLE_DUPLICATE,"Same customer, part, dimensions, quantity, and due as ORD-1035. Both orders are kept."
+ORD-1035,warn,POSSIBLE_DUPLICATE,"Same customer, part, dimensions, quantity, and due as ORD-1009. Both orders are kept."
+DLP,info,CAPACITY,"By 2027-01-15 17:30, DLP: longest indivisible build is 1.9 h and the longest single-machine window is 105.5 h on DLP-1 (fits). That build fits inside a single machine's window. Pooled work that cannot move off DLP needs 8.46 machine-hours against 105.5 machine-hours (fits). Hours use best_throughput on SLA/DLP, geometric height for a one-part powder build, and SLS cool-down basis full. At most one changeover is counted in the pooled total. Past-due orders are excluded."
+SLA,info,CAPACITY,"By 2027-01-15 17:30, SLA: longest indivisible build is 13.8 h and the longest single-machine window is 105.5 h on SLA-1 (fits). That build fits inside a single machine's window. Pooled work that cannot move off SLA needs 129.22 machine-hours against 208.5 machine-hours (fits). Hours use best_throughput on SLA/DLP, geometric height for a one-part powder build, and SLS cool-down basis full. At most one changeover is counted in the pooled total. Past-due orders are excluded."
+TECH,info,CAPACITY,"By 2027-01-15 17:30, technicians: post-processing needs 87.07 technician-hours and 3 technicians have 120 before 17:00 (fits). This row is people, not a machine window. Past-due orders are excluded."
+ORD-1001,info,NOTE_PRESENT,Note: Key account
+ORD-1005,info,NOTE_PRESENT,Note: Customer chasing - promised last Friday
+ORD-1008,info,NOTE_PRESENT,Note: SLA in Standard Grey also acceptable
+ORD-1014,info,NOTE_PRESENT,Note: Must withstand autoclave
+ORD-1016,info,NOTE_PRESENT,Note: Key account
+ORD-1029,info,NOTE_PRESENT,Note: DLP Rigid White also acceptable
+ORD-1031,info,NOTE_PRESENT,Note: Customer specified SLS
+ORD-1033,info,NOTE_PRESENT,Note: Key account
+ORD-1017,info,VOLUME_SANITY,"Part volume is 2.7% of the bounding box (890 cm3 vs 32550 cm3). The box may be mostly empty, so a 35% bbox packing rule is conservative."
+ORD-1018,info,VOLUME_SANITY,"Part volume is 4.0% of the bounding box (64 cm3 vs 1587 cm3). The box may be mostly empty, so a 35% bbox packing rule is conservative."
+ORD-1019,info,VOLUME_SANITY,"Part volume is 2.9% of the bounding box (140 cm3 vs 4860 cm3). The box may be mostly empty, so a 35% bbox packing rule is conservative."
+ORD-1037,info,VOLUME_SANITY,"Part volume is 4.4% of the bounding box (520 cm3 vs 11880 cm3). The box may be mostly empty, so a 35% bbox packing rule is conservative."

@@ -83,3 +83,9 @@ Append-only log. Later milestones add to this file; they do not quietly replace 
 36. **Each order contributes at most 24 late hours to the score.** The weight still multiplies that. A second profile with every priority weighted 1 is only a sensitivity row.
 
 37. **Replan does not insert a blackout in the middle of a free machine.** If `now` is inside the down window, the machine's next free time is the end of the window. Builds that started earlier on a machine that is still up are kept as they are.
+
+38. **Hours past 24 still add `0.05 × weight` per hour.** The first 24 late hours are unchanged. Slope 0 is measured on the same schedule. It is not a second plan.
+
+39. **`fill_%` is the build, not the whole machine.** Powder: bounding-box mm³ / (height × bed XY). Platform: footprint area / platform area. The 35% rule is the powder ratio, and only when the build holds two or more parts.
+
+40. **Replan build ids start at `R-B001`.** Frozen and scrapped ids stay as they were. A new build never reuses them.

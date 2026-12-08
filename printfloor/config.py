@@ -148,10 +148,11 @@ POST_TASK_CHUNK_MINUTES = 60
 
 
 # --- Objective and urgency (AGENT_PLAN §4.1, §4.2) ---
-# A late order scores weight * (LATE_PENALTY_HOURS + min(late_hours, cap)).
-# On time scores 0. Hours past the cap do not raise the score: an order that
-# is already a day late stays late, and further hours must not buy the right
-# to make other orders late. The cap is one working day. 48 h is sensitivity.
+# A late order scores
+# weight * (LATE_PENALTY_HOURS + min(h, cap) + LATE_TAIL_EPS * max(0, h - cap)).
+# The cap stops one impossible Rush from buying other orders. The small slope
+# still prefers 30 h late over 150 h late when the late count does not change.
+# eps 0 is a sensitivity row. The cap of 48 h is the other sensitivity row.
 
 PRIORITY_WEIGHTS: dict[str, int] = {"Rush": 100, "High": 10, "Normal": 1}
 WEIGHT_PROFILES: dict[str, dict[str, int]] = {
@@ -162,6 +163,7 @@ PRIORITY_BONUS_HOURS: dict[str, float] = {"Rush": 48.0, "High": 12.0, "Normal": 
 LATE_PENALTY_HOURS = 1.0
 LATE_HOUR_CAP = 24.0
 LATE_HOUR_CAPS = (24.0, 48.0)
+LATE_TAIL_EPS = 0.05
 
 # asap: the most urgent order may take a machine that is the only home of a
 # later order. defer: refuse a build that would push a still-savable one-machine

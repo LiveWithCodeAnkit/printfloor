@@ -38,7 +38,8 @@ def test_defer_keeps_the_only_machine_and_asap_gives_it_to_the_rush():
     assert "height 280" in deferred.report
     assert "Lowest weighted sum is option A" in deferred.report
     assert "2065.50" in deferred.report
-    assert "2500.00" in deferred.report
+    assert "2632.50" in deferred.report
+    assert "2952.50" in deferred.report
     for build in rushed.builds:
         if build.technology == "MJF":
             assert build.unload is not None and build.parts_ready is not None

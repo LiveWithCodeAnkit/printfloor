@@ -75,6 +75,12 @@ Each line is the choice, then the alternative that was rejected.
 
 23. **Replan freezes a build whose start is already past, and scraps one that is still on a machine the event has taken down.** The parts of a scrapped build go back to the pool. The planner cannot leave a hole in the middle of a week, so a down window that contains `now` holds that machine until the window ends.
 
+24. **Hours past the 24 h cap still count, a little.** The score is `weight × (1 + min(h, 24) + 0.05 × max(0, h − 24))`. Decision 21 stopped the 100th hour from buying other orders. It also made 30 h late and 150 h late the same number, so the planner had no reason to prefer the shorter slip. The slope is small enough that the late count does not move. Slope 0 is a sensitivity row on the same builds. The printed plan is still the fewest late orders.
+
+25. **The technology table splits occupancy.** The lower bound is machine occupancy, not print time alone. For SLS that is print plus in-machine cool-down. The columns are print, in-machine cool-down, and wait-for-operator. "Wait" is only the operator snap. MJF's 6 h cool is after unload and is not in that cool column. `fill_%` on a powder build is bounding-box volume over that build's height times the bed, the same ratio as the 35% rule. A platform build reports footprint area over platform area.
+
+26. **A removed order is a what-if, not a dropped order.** `what_if remove <id>` plans the week again without that order and reports the late count and the score. The order stays in `orders.csv`. New builds in a replan use `R-B` ids so they cannot collide with a frozen `B001`.
+
 ### Not decided yet
 
 Campaign timing for PA11 and TPU, and whether a 70-minute paint block is the right atomic unit, wait for a later milestone. M3 pays a material change when the loaded material differs. It does not yet batch PA11 and TPU to avoid a second clean.

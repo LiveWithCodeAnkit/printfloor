@@ -410,8 +410,11 @@ def _pack_bed(
         if keep:
             pieces.append((other, keep))
             used += keep * other_volume
-    envelope = xy * machine.build_z_mm
-    return pieces, height, (used / envelope if envelope else 0.0)
+    # Bounding-box volume over this build's own volume (height × bed). That is
+    # the README 35% quantity. Dividing by the full machine envelope made a
+    # short build look like 0.5%. A one-part build may exceed 35%.
+    build_volume = height * xy
+    return pieces, height, (used / build_volume if build_volume else 0.0)
 
 
 def _policy_footprint(
@@ -621,7 +624,7 @@ def _render(
             f"orientation_policy={settings.orientation_policy}  sls_cooldown={settings.cooldown_basis}"
         ),
         (
-            "Objective: weight × (1 h + min(late hours, 24 h)) for each late order. On time scores 0. "
+            "Objective: weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24). On time scores 0. "
             "Lateness is parts-ready versus due. MJF parts are ready at unload plus the off-machine cool. "
             "SLS cool-down is already inside the occupancy, so those parts are ready at unload."
         ),
@@ -719,7 +722,7 @@ def _conflict_report(
                 )
         lines.append(
             f"Lowest weighted sum is option {winner[0]} ({winner[2]:.2f}). "
-            "weight × (1 h + min(late hours, 24 h)), on time scores 0. "
+            "weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24), on time scores 0. "
             "The sum only scores this pair. It does not count the other jobs the second machine would have run."
         )
         lines.append(_plan_match(builds, unique, rival, only.machine_id, alt.machine_id, settings))

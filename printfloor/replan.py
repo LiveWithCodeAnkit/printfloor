@@ -63,8 +63,27 @@ def replan_text(
         replanned.append(order if left == order.qty else replace(order, qty=left))
     fresh = _hold_machines(machines, overrides, frozen, down, now)
     result = plan(machines, tuple(replanned), fresh, settings)
-    packed = pack_orders(tuple(replanned), result.builds, settings.dye_pooling)
-    return _diff(now, events, frozen, cancelled, result.builds, schedule, packed)
+    fresh_builds = _unique_ids(result.builds, frozen, cancelled)
+    packed = pack_orders(tuple(replanned), fresh_builds, settings.dye_pooling)
+    return _diff(now, events, frozen, cancelled, fresh_builds, schedule, packed)
+
+
+def _unique_ids(builds: tuple[Build, ...], frozen: list[Build], cancelled: list[Build]) -> tuple[Build, ...]:
+    """New builds must not reuse an id that the frozen or scrapped plan already printed."""
+
+    reserved = {build.build_id for build in frozen}
+    reserved.update(build.build_id for build in cancelled)
+    numbered: list[Build] = []
+    n = 1
+    for build in builds:
+        while True:
+            candidate = f"R-B{n:03d}"
+            n += 1
+            if candidate not in reserved:
+                break
+        reserved.add(candidate)
+        numbered.append(replace(build, build_id=candidate))
+    return tuple(numbered)
 
 
 def _hold_machines(machines, overrides, frozen, down, now) -> Overrides:

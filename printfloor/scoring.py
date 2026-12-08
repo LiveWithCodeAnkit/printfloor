@@ -18,6 +18,7 @@ from printfloor.config import (
     LATE_HOUR_CAP,
     LATE_HOUR_CAPS,
     LATE_PENALTY_HOURS,
+    LATE_TAIL_EPS,
     ORIENTATION_POLICIES,
     PACKING_DENSITIES,
     PLAN_START,
@@ -44,11 +45,12 @@ def lateness_score(
     late_penalty: float = LATE_PENALTY_HOURS,
     cap: float = LATE_HOUR_CAP,
     weights: dict[str, int] | None = None,
+    eps: float = LATE_TAIL_EPS,
 ) -> float:
-    """`weight * (late_penalty + min(late_hours, cap))` when late, else 0.
+    """`weight * (penalty + min(h, cap) + eps * max(0, h - cap))` when late, else 0.
 
-    Hours above `cap` do not raise the score. An order that cannot finish on
-    its due day is already late; the 100th late hour must not outweigh other orders.
+    The cap is one day. The slope after it is small, so 150 h late costs more
+    than 30 h late, and still not enough to justify making another order late.
     """
 
     if late_hours <= 1e-9:
@@ -58,17 +60,24 @@ def lateness_score(
         raise ValueError(f"unknown priority {priority!r}")
     if cap <= 0:
         raise ValueError("late-hour cap must be positive")
-    return table[priority] * (late_penalty + min(late_hours, cap))
+    if eps < 0:
+        raise ValueError("late tail slope must be >= 0")
+    tail = max(0.0, late_hours - cap)
+    return table[priority] * (late_penalty + min(late_hours, cap) + eps * tail)
 
 
 def total_score(
     rows: list[tuple[str, float]] | tuple[tuple[str, float], ...],
     cap: float = LATE_HOUR_CAP,
     weights: dict[str, int] | None = None,
+    eps: float = LATE_TAIL_EPS,
 ) -> float:
     """Sum of `lateness_score` over `(priority, late_hours)` rows."""
 
-    return sum(lateness_score(priority, late_hours, cap=cap, weights=weights) for priority, late_hours in rows)
+    return sum(
+        lateness_score(priority, late_hours, cap=cap, weights=weights, eps=eps)
+        for priority, late_hours in rows
+    )
 
 
 @dataclass(frozen=True)
@@ -95,6 +104,7 @@ class Scenario:
     result_report: str
     outcomes: tuple[OrderOutcome, ...]
     builds: tuple[Build, ...]
+    late_tail_eps: float = LATE_TAIL_EPS
 
 
 def hours_late(ready: datetime, due: datetime) -> float:
@@ -153,7 +163,7 @@ def present(
         machines, orders, overrides, count, plan, PlanSettings
     )
     _write(scenarios, scenario_path, count, scored)
-    gap = technology_hours(machines, orders, published.builds, overrides)
+    gap = technology_hours(machines, orders, published.builds, overrides, published.cooldown_basis)
     lines = [
         _comparison(count, scored),
         "",
@@ -242,12 +252,18 @@ def _sweep(machines, orders, overrides, plan, settings_type) -> list[Scenario]:
     add(replace(base, dye_pooling="on"), role="sensitivity")
     add(replace(base, use_alternatives=True), role="sensitivity")
     extras: list[Scenario] = []
+    unique: list[Scenario] = []
     for item in (count, scored):
+        if any(item is existing for existing in unique):
+            continue
+        unique.append(item)
+    for item in unique:
         for cap in LATE_HOUR_CAPS:
             if abs(cap - LATE_HOUR_CAP) < 1e-9:
                 continue
             extras.append(_rescore(item, cap, "default", "sensitivity"))
         extras.append(_rescore(item, LATE_HOUR_CAP, "equal", "sensitivity"))
+        extras.append(_rescore(item, LATE_HOUR_CAP, "default", "sensitivity", eps=0.0))
     return found + extras
 
 
@@ -260,6 +276,7 @@ def _evaluate(
     role: str = "eligible",
     late_cap: float = LATE_HOUR_CAP,
     weight_profile: str = "default",
+    eps: float = LATE_TAIL_EPS,
 ) -> Scenario:
     result = plan(machines, orders, overrides, settings)
     packed: PackResult = pack_orders(orders, result.builds, settings.dye_pooling)
@@ -293,8 +310,9 @@ def _evaluate(
         late_cap=late_cap,
         weight_profile=weight_profile,
         role=role,
-        ready_score=total_score(ready_rows, cap=late_cap, weights=weights),
-        packed_score=total_score(packed_rows, cap=late_cap, weights=weights),
+        ready_score=total_score(ready_rows, cap=late_cap, weights=weights, eps=eps),
+        packed_score=total_score(packed_rows, cap=late_cap, weights=weights, eps=eps),
+        late_tail_eps=eps,
         late_ready=len(ready_late),
         late_packed=len(packed_late),
         print_limited=print_n,
@@ -320,6 +338,7 @@ def _legal(item: Scenario) -> bool:
         and item.dye_pooling == "off"
         and abs(item.late_cap - LATE_HOUR_CAP) < 1e-9
         and item.weight_profile == "default"
+        and abs(item.late_tail_eps - LATE_TAIL_EPS) < 1e-9
     )
 
 
@@ -348,7 +367,13 @@ def _best_count(scenarios: list[Scenario]) -> Scenario:
     return min(legal, key=lambda item: (item.late_packed, item.packed_score, item.ready_score, _tie(item)))
 
 
-def _rescore(scenario: Scenario, cap: float, profile: str, role: str) -> Scenario:
+def _rescore(
+    scenario: Scenario,
+    cap: float,
+    profile: str,
+    role: str,
+    eps: float = LATE_TAIL_EPS,
+) -> Scenario:
     weights = WEIGHT_PROFILES[profile]
     ready_rows: list[tuple[str, float]] = []
     packed_rows: list[tuple[str, float]] = []
@@ -362,8 +387,9 @@ def _rescore(scenario: Scenario, cap: float, profile: str, role: str) -> Scenari
         late_cap=cap,
         weight_profile=profile,
         role=role,
-        ready_score=total_score(ready_rows, cap=cap, weights=weights),
-        packed_score=total_score(packed_rows, cap=cap, weights=weights),
+        ready_score=total_score(ready_rows, cap=cap, weights=weights, eps=eps),
+        packed_score=total_score(packed_rows, cap=cap, weights=weights, eps=eps),
+        late_tail_eps=eps,
     )
 
 
@@ -398,6 +424,7 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
         "dye_pooling",
         "use_alternatives",
         "late_cap",
+        "late_tail_eps",
         "weight_profile",
         "ready_score",
         "packed_score",
@@ -423,6 +450,7 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
                     "dye_pooling": item.dye_pooling,
                     "use_alternatives": str(item.use_alternatives).lower(),
                     "late_cap": f"{item.late_cap:.0f}",
+                    "late_tail_eps": f"{item.late_tail_eps:.2f}",
                     "weight_profile": item.weight_profile,
                     "ready_score": f"{item.ready_score:.2f}",
                     "packed_score": f"{item.packed_score:.2f}",
@@ -439,9 +467,9 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
 
 def _table(scenarios: list[Scenario], count: Scenario, scored: Scenario) -> str:
     lines = [
-        "Scores use weight x (1 h + min(late hours, 24 h)). Hours past 24 do not add.",
-        "Eligible rows are packing 0.35, cool-down full, alternatives off, dye off.",
-        "Density 0.30 and 0.40, the other cool-down, dye, alternatives, cap 48, and equal weights are sensitivity. They are not the plan.",
+        "Scores use weight x (1 h + min(late hours, 24 h) + 0.05 x hours past 24).",
+        "Eligible rows are packing 0.35, cool-down full, alternatives off, dye off, slope 0.05.",
+        "Density 0.30 and 0.40, the other cool-down, dye, alternatives, cap 48, equal weights, and slope 0 are sensitivity. They are not the plan.",
         (
             f"{'':6} {'role':<11} {'rush':<12} {'orient':<16} {'cool':<12} {'dens':>5} "
             f"{'cap':>4} {'w':<7} {'packed':>10} {'late':>5}"
@@ -653,7 +681,8 @@ class TechHours:
     lower_bound: float
     actual_occupy: float
     print_span: float
-    window_wait: float
+    cool_down: float
+    operator_wait: float
     changeover: float
     flexible: float
     past_due: float
@@ -666,8 +695,13 @@ def technology_hours(
     orders: tuple[Order, ...],
     builds: tuple[Build, ...],
     overrides: Overrides,
+    cooldown_basis: str = SLS_COOLDOWN_BASIS,
 ) -> tuple[TechHours, ...]:
-    """Lower bound of work that cannot leave a technology, against hours the schedule actually spent."""
+    """Lower bound of work that cannot leave a technology, against hours the schedule actually spent.
+
+    The bound is occupancy. For SLS that is print plus in-machine cool-down.
+    MJF cools off the machine, so its bound is print time.
+    """
 
     from printfloor.geometry import lowest_orientation
     from printfloor.planner import _feasible
@@ -685,6 +719,7 @@ def technology_hours(
         lower = _trapped_hours(orders, machines, technology, _feasible, minimum_occupancy_hours, changeover_minutes)
         occupy = 0.0
         printing = 0.0
+        cooling = 0.0
         waiting = 0.0
         change = 0.0
         flexible = 0.0
@@ -695,9 +730,10 @@ def technology_hours(
                 continue
             hours = (build.unload - build.start).total_seconds() / 3600
             occupy += hours
-            if build.print_end is not None:
-                printing += max(0.0, (build.print_end - build.start).total_seconds() / 3600)
-                waiting += max(0.0, (build.unload - build.print_end).total_seconds() / 3600)
+            printed, cool, wait = _split_occupy(build, cooldown_basis)
+            printing += printed
+            cooling += cool
+            waiting += wait
             if build.changeover_start is not None and build.changeover_end is not None:
                 change += (build.changeover_end - build.changeover_start).total_seconds() / 3600
             contents = [by_id[order_id] for order_id, _count in build.contents if order_id in by_id]
@@ -719,9 +755,34 @@ def technology_hours(
                         extra += gap
         idle_hours = sum(idle.get(machine.machine_id, 0.0) for machine in of_tech)
         rows.append(
-            TechHours(technology, lower, occupy, printing, waiting, change, flexible, past, extra, idle_hours)
+            TechHours(technology, lower, occupy, printing, cooling, waiting, change, flexible, past, extra, idle_hours)
         )
     return tuple(rows)
+
+
+def _split_occupy(build: Build, cooldown_basis: str) -> tuple[float, float, float]:
+    """Print, in-machine cool-down, and the wait until an operator can unload.
+
+    SLS cool-down is inside the occupancy (2× print when the basis is full).
+    MJF's 6 h cool is after unload, so it is not in these three numbers.
+    """
+
+    from datetime import timedelta
+
+    from printfloor.timing import hours_to_minutes_up, occupancy_hours
+
+    if build.start is None or build.print_end is None or build.unload is None:
+        return 0.0, 0.0, 0.0
+    printed = max(0.0, (build.print_end - build.start).total_seconds() / 3600)
+    cool_end = build.print_end
+    if build.technology == "SLS" and build.height_mm is not None:
+        minutes = hours_to_minutes_up(occupancy_hours("SLS", build.height_mm, cooldown_basis))
+        cool_end = build.start + timedelta(minutes=minutes)
+        if cool_end < build.print_end:
+            cool_end = build.print_end
+    cool = max(0.0, (min(cool_end, build.unload) - build.print_end).total_seconds() / 3600)
+    wait = max(0.0, (build.unload - cool_end).total_seconds() / 3600)
+    return printed, cool, wait
 
 
 def _trapped_hours(orders, machines, technology, feasible_fn, minimum_fn, changeover_fn) -> float:
@@ -762,27 +823,31 @@ def _trapped_hours(orders, machines, technology, feasible_fn, minimum_fn, change
 
 def _hours_text(rows: tuple[TechHours, ...]) -> str:
     lines = [
-        "Machine-hours by technology. Lower bound = work that cannot move to another technology,",
+        "Machine-hours by technology. Lower bound = occupancy of work that cannot move,",
         "at best_throughput, past-due excluded, plus at most one changeover.",
-        "Actual = start to unload, including the wait until an operator can unload. Print is start to print-end.",
-        "Window = unload minus print-end: the machine is still occupied, waiting for 08:00.",
-        "The lower bound is print time only, so Window is the first reason Actual is larger.",
+        "For SLS, occupancy is print plus in-machine cool-down (2× print when the basis is full).",
+        "MJF cools off the machine, so its lower bound is print time. The 6 h after unload is not in this table.",
+        "Actual = print + in-machine cool-down + wait for an operator. Print is start to print-end.",
+        "Cool = in-machine cool-down. Wait = the machine is held only until an operator can unload.",
         "Flexible = actual hours on a build that also holds an order which could run on another technology.",
         "Past-due = actual hours on builds whose every order was already due before Monday.",
-        "Taller = print time above the tallest part's lowest face. best_throughput stands parts up on purpose.",
+        "Taller = occupancy above the tallest part's lowest face. best_throughput stands parts up on purpose.",
         "Idle = free hours inside the week. It is not included in Actual.",
-        f"{'tech':<6} {'lower':>8} {'actual':>8} {'print':>8} {'window':>8} {'change':>8} {'flex':>8} {'past':>8} {'taller':>8} {'idle':>8}",
+        (
+            f"{'tech':<6} {'lower':>8} {'actual':>8} {'print':>8} {'cool':>8} {'wait':>8} "
+            f"{'change':>8} {'flex':>8} {'past':>8} {'taller':>8} {'idle':>8}"
+        ),
     ]
     for row in rows:
         lines.append(
             f"{row.technology:<6} {row.lower_bound:8.1f} {row.actual_occupy:8.1f} {row.print_span:8.1f} "
-            f"{row.window_wait:8.1f} {row.changeover:8.1f} {row.flexible:8.1f} {row.past_due:8.1f} "
-            f"{row.height_extra:8.1f} {row.idle:8.1f}"
+            f"{row.cool_down:8.1f} {row.operator_wait:8.1f} {row.changeover:8.1f} {row.flexible:8.1f} "
+            f"{row.past_due:8.1f} {row.height_extra:8.1f} {row.idle:8.1f}"
         )
     lines.append(
-        "Actual exceeds the lower bound when unload waits for the operator window, a past-due order is still "
-        "printed, a build is taller than its lowest face, or the dispatch uses more builds than an empty-floor "
-        "minimum. Idle does not explain that gap. A flexible column of zero means the extra hours are not "
-        "orders that could have moved to another technology."
+        "Actual exceeds the lower bound when the schedule also prints work that could have moved, "
+        "a past-due order is still printed, a build is taller than its lowest face, or the machine waits "
+        "for an operator. Cool-down is already inside the SLS lower bound, so it is not that gap. "
+        "Idle does not explain it."
     )
     return "\n".join(lines)
