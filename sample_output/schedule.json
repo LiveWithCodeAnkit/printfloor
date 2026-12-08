@@ -492,26 +492,6 @@
     },
     {
       "build_id": "B025",
-      "machine_id": "SLS-2",
-      "technology": "SLS",
-      "material": "PA11",
-      "contents": [
-        [
-          "ORD-1023",
-          40
-        ]
-      ],
-      "reason": "ORD-1023 (Normal) is the next savable order under rush_policy defer (slack 50.5 h). SLS-2 is its only feasible machine. Height 14 mm, print 3.40 h, machine occupied 6.80 h, unload 2027-01-13 14:48, due 2027-01-13 17:30. No other waiting part fit in this build at this height. Changeover 2027-01-12 14:00 to 2027-01-12 22:00 before the start.",
-      "height_mm": 14.0,
-      "changeover_start": "2027-01-12 14:00",
-      "changeover_end": "2027-01-12 22:00",
-      "start": "2027-01-13 08:00",
-      "print_end": "2027-01-13 11:24",
-      "unload": "2027-01-13 14:48",
-      "parts_ready": "2027-01-13 14:48"
-    },
-    {
-      "build_id": "B026",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -531,7 +511,7 @@
       "parts_ready": "2027-01-13 01:21"
     },
     {
-      "build_id": "B027",
+      "build_id": "B026",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -541,7 +521,7 @@
           50
         ]
       ],
-      "reason": "ORD-1010 (Normal) is the next savable order under rush_policy defer (slack 53.5 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-13 08:00, MJF-1 unloads 2027-01-13 17:49. Held back: SLS-2 would push ORD-1028 past its due. Height 31 mm, print 5.10 h, machine occupied 10.20 h, unload 2027-01-13 08:00, due 2027-01-13 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1010 (Normal) is the next savable order under rush_policy defer (slack 53.5 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-13 08:00, MJF-1 unloads 2027-01-13 17:49. Held back: SLS-2 would push ORD-1023 past its due. Height 31 mm, print 5.10 h, machine occupied 10.20 h, unload 2027-01-13 08:00, due 2027-01-13 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 31.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -551,7 +531,7 @@
       "parts_ready": "2027-01-13 08:00"
     },
     {
-      "build_id": "B028",
+      "build_id": "B027",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Clear",
@@ -571,7 +551,7 @@
       "parts_ready": "2027-01-13 08:00"
     },
     {
-      "build_id": "B029",
+      "build_id": "B028",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -581,7 +561,7 @@
           60
         ]
       ],
-      "reason": "ORD-1032 (Normal) is the next savable order under rush_policy defer (slack 55.0 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-13 14:24, MJF-1 unloads 2027-01-13 16:21. Held back: SLS-2 would push ORD-1028 past its due. Height 12 mm, print 3.20 h, machine occupied 6.40 h, unload 2027-01-13 14:24, due 2027-01-13 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1032 (Normal) is the next savable order under rush_policy defer (slack 55.0 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-13 14:24, MJF-1 unloads 2027-01-13 16:21. Held back: SLS-2 would push ORD-1023 past its due. Height 12 mm, print 3.20 h, machine occupied 6.40 h, unload 2027-01-13 14:24, due 2027-01-13 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 12.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -591,7 +571,7 @@
       "parts_ready": "2027-01-13 14:24"
     },
     {
-      "build_id": "B030",
+      "build_id": "B029",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "High-Temp",
@@ -611,7 +591,7 @@
       "parts_ready": "2027-01-13 17:00"
     },
     {
-      "build_id": "B031",
+      "build_id": "B030",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "High-Temp",
@@ -631,7 +611,7 @@
       "parts_ready": "2027-01-13 16:42"
     },
     {
-      "build_id": "B032",
+      "build_id": "B031",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -641,7 +621,7 @@
           120
         ]
       ],
-      "reason": "ORD-1016 (High) is the next savable order under rush_policy defer (slack 66.1 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-13 17:15, SLS-1 unloads 2027-01-14 08:00. Held back: SLS-2 would push ORD-1028 past its due. Height 25 mm, print 3.25 h, machine occupied 3.25 h, unload 2027-01-13 11:15, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1016 (High) is the next savable order under rush_policy defer (slack 66.1 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-13 17:15, SLS-1 unloads 2027-01-14 08:00. Held back: SLS-2 would push ORD-1023 past its due. Height 25 mm, print 3.25 h, machine occupied 3.25 h, unload 2027-01-13 11:15, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 25.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -651,7 +631,7 @@
       "parts_ready": "2027-01-13 17:15"
     },
     {
-      "build_id": "B033",
+      "build_id": "B032",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -671,7 +651,7 @@
       "parts_ready": "2027-01-14 08:00"
     },
     {
-      "build_id": "B034",
+      "build_id": "B033",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -691,7 +671,7 @@
       "parts_ready": "2027-01-14 08:00"
     },
     {
-      "build_id": "B035",
+      "build_id": "B034",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Clear",
@@ -711,7 +691,7 @@
       "parts_ready": "2027-01-14 13:54"
     },
     {
-      "build_id": "B036",
+      "build_id": "B035",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Clear",
@@ -731,27 +711,7 @@
       "parts_ready": "2027-01-14 10:42"
     },
     {
-      "build_id": "B037",
-      "machine_id": "SLS-2",
-      "technology": "SLS",
-      "material": "TPU",
-      "contents": [
-        [
-          "ORD-1028",
-          200
-        ]
-      ],
-      "reason": "ORD-1028 (Normal) is the next savable order under rush_policy defer (slack 72.7 h). SLS-2 is its only feasible machine. Height 23 mm, print 4.30 h, machine occupied 8.60 h, unload 2027-01-14 16:36, due 2027-01-14 17:30. No other waiting part fit in this build at this height. Changeover 2027-01-13 14:48 to 2027-01-13 22:48 before the start.",
-      "height_mm": 23.0,
-      "changeover_start": "2027-01-13 14:48",
-      "changeover_end": "2027-01-13 22:48",
-      "start": "2027-01-14 08:00",
-      "print_end": "2027-01-14 12:18",
-      "unload": "2027-01-14 16:36",
-      "parts_ready": "2027-01-14 16:36"
-    },
-    {
-      "build_id": "B038",
+      "build_id": "B036",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -771,7 +731,7 @@
       "parts_ready": "2027-01-13 23:52"
     },
     {
-      "build_id": "B039",
+      "build_id": "B037",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -781,7 +741,7 @@
           2
         ]
       ],
-      "reason": "ORD-1006 (Normal) is the next savable order under rush_policy defer (slack 68.5 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-14 14:00, SLS-1 unloads 2027-01-15 08:00, SLS-2 unloads 2027-01-18 08:00. Height 161 mm, print 12.77 h, machine occupied 12.77 h, unload 2027-01-14 08:00, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1006 (Normal) is the next savable order under rush_policy defer (slack 68.5 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-14 14:00, SLS-1 unloads 2027-01-15 08:00. Held back: SLS-2 would push ORD-1023 past its due. Height 161 mm, print 12.77 h, machine occupied 12.77 h, unload 2027-01-14 08:00, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 161.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -791,7 +751,7 @@
       "parts_ready": "2027-01-14 14:00"
     },
     {
-      "build_id": "B040",
+      "build_id": "B038",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -801,7 +761,7 @@
           30
         ]
       ],
-      "reason": "ORD-1027 (Normal) is the next savable order under rush_policy defer (slack 75.9 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-14 08:00, MJF-1 unloads 2027-01-14 19:26, SLS-2 unloads 2027-01-16 12:00. Height 52 mm, print 7.20 h, machine occupied 14.40 h, unload 2027-01-14 08:00, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1027 (Normal) is the next savable order under rush_policy defer (slack 75.9 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-14 08:00, MJF-1 unloads 2027-01-14 19:26. Held back: SLS-2 would push ORD-1023 past its due. Height 52 mm, print 7.20 h, machine occupied 14.40 h, unload 2027-01-14 08:00, due 2027-01-14 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 52.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -811,7 +771,7 @@
       "parts_ready": "2027-01-14 08:00"
     },
     {
-      "build_id": "B041",
+      "build_id": "B039",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -821,7 +781,7 @@
           6
         ]
       ],
-      "reason": "ORD-1036 (Normal) is the next savable order under rush_policy defer (slack 91.0 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-15 14:00, SLS-1 unloads 2027-01-16 08:00, SLS-2 unloads 2027-01-19 08:00. Height 183 mm, print 14.31 h, machine occupied 14.31 h, unload 2027-01-15 08:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1036 (Normal) is the next savable order under rush_policy defer (slack 91.0 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-15 14:00, SLS-1 unloads 2027-01-16 08:00. Held back: SLS-2 would push ORD-1023 past its due. Height 183 mm, print 14.31 h, machine occupied 14.31 h, unload 2027-01-15 08:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 183.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -831,7 +791,7 @@
       "parts_ready": "2027-01-15 14:00"
     },
     {
-      "build_id": "B042",
+      "build_id": "B040",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -841,7 +801,7 @@
           15
         ]
       ],
-      "reason": "ORD-1030 (Normal) is the next savable order under rush_policy defer (slack 97.8 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-15 08:00, MJF-1 unloads 2027-01-15 21:32, SLS-2 unloads 2027-01-18 08:00. Height 81 mm, print 10.10 h, machine occupied 20.20 h, unload 2027-01-15 08:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1030 (Normal) is the next savable order under rush_policy defer (slack 97.8 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-15 08:00, MJF-1 unloads 2027-01-15 21:32. Held back: SLS-2 would push ORD-1023 past its due. Height 81 mm, print 10.10 h, machine occupied 20.20 h, unload 2027-01-15 08:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 81.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -851,7 +811,7 @@
       "parts_ready": "2027-01-15 08:00"
     },
     {
-      "build_id": "B043",
+      "build_id": "B041",
       "machine_id": "DLP-1",
       "technology": "DLP",
       "material": "Rigid White",
@@ -871,7 +831,7 @@
       "parts_ready": "2027-01-11 14:39"
     },
     {
-      "build_id": "B044",
+      "build_id": "B042",
       "machine_id": "DLP-1",
       "technology": "DLP",
       "material": "Rigid White",
@@ -891,7 +851,7 @@
       "parts_ready": "2027-01-11 16:24"
     },
     {
-      "build_id": "B045",
+      "build_id": "B043",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -901,7 +861,7 @@
           500
         ]
       ],
-      "reason": "ORD-1040 (Normal) is the next savable order under rush_policy defer (slack 102.4 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-15 13:00, SLS-2 unloads 2027-01-15 14:12, MJF-1 unloads 2027-01-15 15:56. Height 5 mm, print 2.50 h, machine occupied 5.00 h, unload 2027-01-15 13:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1040 (Normal) is the next savable order under rush_policy defer (slack 102.4 h). Earliest finish is SLS-1 among SLS-1 unloads 2027-01-15 13:00, MJF-1 unloads 2027-01-15 15:56. Held back: SLS-2 would push ORD-1023 past its due. Height 5 mm, print 2.50 h, machine occupied 5.00 h, unload 2027-01-15 13:00, due 2027-01-15 17:30. No other waiting part fit in this build at this height.",
       "height_mm": 5.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -911,7 +871,7 @@
       "parts_ready": "2027-01-15 13:00"
     },
     {
-      "build_id": "B046",
+      "build_id": "B044",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -931,7 +891,7 @@
       "parts_ready": "2027-01-14 19:53"
     },
     {
-      "build_id": "B047",
+      "build_id": "B045",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -951,7 +911,7 @@
       "parts_ready": "2027-01-16 14:00"
     },
     {
-      "build_id": "B048",
+      "build_id": "B046",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -971,7 +931,7 @@
       "parts_ready": "2027-01-18 14:00"
     },
     {
-      "build_id": "B049",
+      "build_id": "B047",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -991,7 +951,7 @@
       "parts_ready": "2027-01-19 14:00"
     },
     {
-      "build_id": "B050",
+      "build_id": "B048",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -1011,7 +971,7 @@
       "parts_ready": "2027-01-20 14:00"
     },
     {
-      "build_id": "B051",
+      "build_id": "B049",
       "machine_id": "SLS-1",
       "technology": "SLS",
       "material": "PA12",
@@ -1031,7 +991,7 @@
       "parts_ready": "2027-01-19 08:00"
     },
     {
-      "build_id": "B052",
+      "build_id": "B050",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1051,7 +1011,7 @@
       "parts_ready": "2027-01-14 19:48"
     },
     {
-      "build_id": "B053",
+      "build_id": "B051",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1071,7 +1031,7 @@
       "parts_ready": "2027-01-15 08:00"
     },
     {
-      "build_id": "B054",
+      "build_id": "B052",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1091,7 +1051,7 @@
       "parts_ready": "2027-01-15 08:00"
     },
     {
-      "build_id": "B055",
+      "build_id": "B053",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1111,7 +1071,7 @@
       "parts_ready": "2027-01-15 13:24"
     },
     {
-      "build_id": "B056",
+      "build_id": "B054",
       "machine_id": "SLA-2",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1131,7 +1091,7 @@
       "parts_ready": "2027-01-15 13:24"
     },
     {
-      "build_id": "B057",
+      "build_id": "B055",
       "machine_id": "SLA-1",
       "technology": "SLA",
       "material": "Standard Grey",
@@ -1151,7 +1111,7 @@
       "parts_ready": "2027-01-15 18:48"
     },
     {
-      "build_id": "B058",
+      "build_id": "B056",
       "machine_id": "MJF-1",
       "technology": "MJF",
       "material": "PA12",
@@ -1161,7 +1121,7 @@
           8
         ]
       ],
-      "reason": "ORD-1018 (Normal) is the next already-late order under rush_policy defer (slack 32.2 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-21 15:06, SLS-1 unloads 2027-01-22 08:00, SLS-2 unloads 2027-01-23 08:00. Height 337 mm, print 25.09 h, machine occupied 25.09 h, unload 2027-01-21 09:06, due 2027-01-13 17:30. Parts are ready 2027-01-21 15:06 (unload 2027-01-21 09:06 plus 6 h cooling), 189.60 h after the due time. No other waiting part fit in this build at this height.",
+      "reason": "ORD-1018 (Normal) is the next already-late order under rush_policy defer (slack 32.2 h). Earliest finish is MJF-1 among MJF-1 unloads 2027-01-21 15:06, SLS-1 unloads 2027-01-22 08:00. Held back: SLS-2 would push ORD-1023 past its due. Height 337 mm, print 25.09 h, machine occupied 25.09 h, unload 2027-01-21 09:06, due 2027-01-13 17:30. Parts are ready 2027-01-21 15:06 (unload 2027-01-21 09:06 plus 6 h cooling), 189.60 h after the due time. No other waiting part fit in this build at this height.",
       "height_mm": 337.0,
       "changeover_start": "",
       "changeover_end": "",
@@ -1169,6 +1129,46 @@
       "print_end": "2027-01-21 09:06",
       "unload": "2027-01-21 09:06",
       "parts_ready": "2027-01-21 15:06"
+    },
+    {
+      "build_id": "B057",
+      "machine_id": "SLS-2",
+      "technology": "SLS",
+      "material": "PA11",
+      "contents": [
+        [
+          "ORD-1023",
+          40
+        ]
+      ],
+      "reason": "ORD-1023 (Normal) is the next already-late order under rush_policy defer (slack 50.5 h). SLS-2 is its only feasible machine. Held back: SLS-2 would push ORD-1028 past its due; that hold was released because this order had nowhere else to go. Height 14 mm, print 3.40 h, machine occupied 6.80 h, unload 2027-01-13 14:48, due 2027-01-13 17:30. No other waiting part fit in this build at this height. Changeover 2027-01-12 14:00 to 2027-01-12 22:00 before the start.",
+      "height_mm": 14.0,
+      "changeover_start": "2027-01-12 14:00",
+      "changeover_end": "2027-01-12 22:00",
+      "start": "2027-01-13 08:00",
+      "print_end": "2027-01-13 11:24",
+      "unload": "2027-01-13 14:48",
+      "parts_ready": "2027-01-13 14:48"
+    },
+    {
+      "build_id": "B058",
+      "machine_id": "SLS-2",
+      "technology": "SLS",
+      "material": "TPU",
+      "contents": [
+        [
+          "ORD-1028",
+          200
+        ]
+      ],
+      "reason": "ORD-1028 (Normal) is the next already-late order under rush_policy defer (slack 72.7 h). SLS-2 is its only feasible machine. Height 23 mm, print 4.30 h, machine occupied 8.60 h, unload 2027-01-14 16:36, due 2027-01-14 17:30. No other waiting part fit in this build at this height. Changeover 2027-01-13 14:48 to 2027-01-13 22:48 before the start.",
+      "height_mm": 23.0,
+      "changeover_start": "2027-01-13 14:48",
+      "changeover_end": "2027-01-13 22:48",
+      "start": "2027-01-14 08:00",
+      "print_end": "2027-01-14 12:18",
+      "unload": "2027-01-14 16:36",
+      "parts_ready": "2027-01-14 16:36"
     },
     {
       "build_id": "B059",

@@ -2,9 +2,9 @@
 
 The printed schedule is the one with the fewest late orders, inside the README: packing 35%, SLS cool-down equal to the full print, and no customer substitution.
 It is `defer` with `best_throughput`. Late orders: 9. Capped score: 2579.45.
-The lowest capped score in that same legal set is `defer` / `best_throughput`, late 13, score 3791.97.
+The lowest capped score in that same legal set is `defer` / `best_throughput`, late 13, score 3799.13.
 Past 24 h the score still rises, at 0.05 per hour times the weight. That is too small to justify making another order late. It is large enough that 150 h late costs more than 30 h late.
-Reorder: scheduling the 3 orders that are late by at most 24 h first cut the late count from 13 to 11. Local search tried leading each of 10 orders that are more than 24 h late. Accepted 1. Late count 11 then 9.
+Reorder: scheduling the 2 orders that are late by at most 24 h first cut the late count from 13 to 10. Local search tried leading each of 10 orders that are more than 24 h late. Accepted 1. Late count 10 then 9. led ORD-1031: score 3510.07 -> 2579.45 (down 930.62); newly late ORD-1017, ORD-1028, ORD-1040; no longer late ORD-1006, ORD-1010, ORD-1027, ORD-1030
 
 Already late in both plans: ORD-1031 is due 2027-01-11 17:30 and packed 2027-01-12 13:11 (19.7 h late) on this schedule, and it is also late on the lowest-score plan. Do not spend other customers to shave hours off these.
 
@@ -34,16 +34,16 @@ ORD-1017 (Meridian Aero) is one part and fits only SLS-1. That build occupies th
 
 fill_% in builds.csv is not the full-machine envelope. On a powder build it is bounding-box volume divided by that build's height times the bed area, written as a percent. The README 35% is this number for a build of two or more parts. A single part may sit above or below 35. On a platform build it is footprint area divided by the platform area, which is a different ratio.
 
-Remove ORD-1031 and plan again with the same rules: 10 late among the orders that remain. The printed plan has 9 late, and this order is one of those late orders. Score 574.45 versus 2579.45. Orders that were late and finish on time without it: ORD-1017, ORD-1028, ORD-1040. Orders that become late: ORD-1006, ORD-1010, ORD-1021, ORD-1022, ORD-1027.
-Remove ORD-1017 and plan again with the same rules: 7 late among the orders that remain. The printed plan has 9 late, and this order is one of those late orders. Score 3415.40 versus 2579.45. Orders that were late and finish on time without it: ORD-1028, ORD-1040. Orders that become late: ORD-1015.
+Remove ORD-1031 and plan again with the same dispatch, reorder, and local search: 9 late among the orders that remain. The printed plan has 9 late, and this order is one of those late orders. Score 549.00 versus 2579.45. Orders that were late and finish on time without it: ORD-1017, ORD-1028, ORD-1040. Orders that become late: ORD-1006, ORD-1010, ORD-1027, ORD-1030.
+Remove ORD-1017 and plan again with the same dispatch, reorder, and local search: 7 late among the orders that remain. The printed plan has 9 late, and this order is one of those late orders. Score 3415.40 versus 2579.45. Orders that were late and finish on time without it: ORD-1028, ORD-1040. Orders that become late: ORD-1015.
 
 ## Questions that move the plan
 
-- Packing density 40% (README allows about 35%; this row is sensitivity only): 19 late orders, score 4214. The printed plan has 9 late orders, score 2579.
+- Packing density 40% (README allows about 35%; this row is sensitivity only): 19 late orders, score 4242. The printed plan has 9 late orders, score 2579.
 - Packing density 30% (README allows about 35%; this row is sensitivity only): 15 late orders, score 3911. The printed plan has 9 late orders, score 2579.
 - SLS cool-down `excl_warmup` instead of `full`: 12 late orders, score 3539. The printed plan has 9 late orders, score 2579.
-- Tail slope 0 on the same builds: 13 late orders, score 3011. Slope 0.05 on those builds is 13 late, score 3792. The printed plan, after the reorder, has 9 late orders.
-- One operator, 20 minutes on each start and each unload: 16 late orders against 13 when those visits may overlap. The printed plan does not queue them and has 9 late orders.
+- Tail slope 0 on the same builds: 13 late orders, score 3017. Slope 0.05 on those builds is 13 late, score 3799. The printed plan, after the reorder, has 9 late orders.
+- One operator, 20 minutes on each start and each unload: 15 late orders against 13 when those visits may overlap. The printed plan does not queue them and has 9 late orders.
 
 ## Hours, so the 219-versus-129 question has a place to live
 

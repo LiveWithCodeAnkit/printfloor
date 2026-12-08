@@ -3,39 +3,39 @@ ORD-1001,Kestrel Robotics,High,2027-01-13 17:30,2027-01-12 15:10,no,0.00,2027-01
 ORD-1002,Orchid Jewels,Normal,2027-01-12 17:30,,no,0.00,,,data,No machine can run this material.
 ORD-1003,Vayu Drones,Normal,2027-01-12 17:30,2027-01-12 09:46,no,0.00,2027-01-12 18:00,B012,none,Packed by the due time.
 ORD-1004,Tarang Audio,Normal,2027-01-12 17:30,2027-01-12 09:53,no,0.00,2027-01-12 18:00,B005 B006 B007 B008 B009 B010,none,Packed by the due time.
-ORD-1005,Nimbus Medical Devices,High,2027-01-08 17:30,2027-01-15 11:46,yes,162.27,2027-01-15 18:00,B046,print,"Parts were not ready in time, counting MJF cooling."
-ORD-1006,Sahyadri Auto Components,Normal,2027-01-14 17:30,2027-01-14 15:24,no,0.00,2027-01-14 18:00,B039,none,Packed by the due time.
-ORD-1007,Lumen Lighting,Normal,2027-01-13 17:30,2027-01-13 10:41,no,0.00,2027-01-13 18:00,B028,none,Packed by the due time.
-ORD-1008,Pixelforge Studios,Normal,2027-01-15 17:30,2027-01-12 09:26,no,0.00,2027-01-12 18:00,B043 B044,none,Packed by the due time.
+ORD-1005,Nimbus Medical Devices,High,2027-01-08 17:30,2027-01-15 11:46,yes,162.27,2027-01-15 18:00,B044,print,Parts were not ready in time.
+ORD-1006,Sahyadri Auto Components,Normal,2027-01-14 17:30,2027-01-14 15:24,no,0.00,2027-01-14 18:00,B037,none,Packed by the due time.
+ORD-1007,Lumen Lighting,Normal,2027-01-13 17:30,2027-01-13 10:41,no,0.00,2027-01-13 18:00,B027,none,Packed by the due time.
+ORD-1008,Pixelforge Studios,Normal,2027-01-15 17:30,2027-01-12 09:26,no,0.00,2027-01-12 18:00,B041 B042,none,Packed by the due time.
 ORD-1009,Banyan Dental Lab,High,2027-01-13 17:30,2027-01-13 10:30,no,0.00,2027-01-13 18:00,B020,none,Packed by the due time.
-ORD-1010,Indus EV,Normal,2027-01-13 17:30,2027-01-13 10:50,no,0.00,2027-01-13 18:00,B027,none,Packed by the due time.
+ORD-1010,Indus EV,Normal,2027-01-13 17:30,2027-01-13 10:50,no,0.00,2027-01-13 18:00,B026,none,Packed by the due time.
 ORD-1011,Quill Product Design,Normal,2027-01-12 17:30,2027-01-11 13:55,no,0.00,2027-01-11 18:00,B019,none,Packed by the due time.
-ORD-1012,Pixelforge Studios,Normal,2027-01-13 17:30,2027-01-16 09:28,yes,63.97,2027-01-16 18:00,B052 B053 B054 B055 B056 B057,print,"Parts were not ready in time, counting MJF cooling."
+ORD-1012,Pixelforge Studios,Normal,2027-01-13 17:30,2027-01-16 09:28,yes,63.97,2027-01-16 18:00,B050 B051 B052 B053 B054 B055,print,Parts were not ready in time.
 ORD-1013,Corvid Labs,Normal,2027-01-12 17:30,2027-01-12 09:00,no,0.00,2027-01-12 18:00,B011,none,Packed by the due time.
-ORD-1014,Helix Biotech,Normal,2027-01-14 17:30,2027-01-14 11:46,no,0.00,2027-01-14 18:00,B030 B031,none,Packed by the due time.
-ORD-1015,Saffron Toys,Normal,2027-01-14 17:30,2027-01-14 16:22,no,0.00,2027-01-14 18:00,B038,none,Packed by the due time.
-ORD-1016,Kestrel Robotics,High,2027-01-14 17:30,2027-01-14 11:42,no,0.00,2027-01-14 18:00,B032,none,Packed by the due time.
-ORD-1017,Meridian Aero,Normal,2027-01-15 17:30,2027-01-19 08:13,yes,86.72,2027-01-19 18:00,B051,print,"Parts were not ready in time, counting MJF cooling."
-ORD-1018,Vayu Drones,Normal,2027-01-13 17:30,2027-01-21 15:24,yes,189.90,2027-01-21 18:00,B058,print,"Parts were not ready in time, counting MJF cooling."
-ORD-1019,Lumen Lighting,Normal,2027-01-14 17:30,2027-01-20 15:22,yes,141.87,2027-01-20 18:00,B047 B048 B049 B050,print,"Parts were not ready in time, counting MJF cooling."
+ORD-1014,Helix Biotech,Normal,2027-01-14 17:30,2027-01-14 11:46,no,0.00,2027-01-14 18:00,B029 B030,none,Packed by the due time.
+ORD-1015,Saffron Toys,Normal,2027-01-14 17:30,2027-01-14 16:22,no,0.00,2027-01-14 18:00,B036,none,Packed by the due time.
+ORD-1016,Kestrel Robotics,High,2027-01-14 17:30,2027-01-14 11:42,no,0.00,2027-01-14 18:00,B031,none,Packed by the due time.
+ORD-1017,Meridian Aero,Normal,2027-01-15 17:30,2027-01-19 08:13,yes,86.72,2027-01-19 18:00,B049,print,Parts were not ready in time. SLS cool-down is inside the machine occupancy.
+ORD-1018,Vayu Drones,Normal,2027-01-13 17:30,2027-01-21 15:24,yes,189.90,2027-01-21 18:00,B056,print,Parts were not ready in time. MJF cooling is 6 hours after unload.
+ORD-1019,Lumen Lighting,Normal,2027-01-14 17:30,2027-01-20 15:22,yes,141.87,2027-01-20 18:00,B045 B046 B047 B048,print,Parts were not ready in time. MJF cooling is 6 hours after unload.
 ORD-1020,Nimbus Medical Devices,High,2027-01-12 17:30,2027-01-11 15:08,no,0.00,2027-01-11 18:00,B002 B003,none,Packed by the due time.
 ORD-1021,Sahyadri Auto Components,Normal,2027-01-13 17:30,2027-01-13 10:51,no,0.00,2027-01-13 18:00,B024,none,Packed by the due time.
 ORD-1022,Tarang Audio,Normal,2027-01-12 17:30,2027-01-11 16:46,no,0.00,2027-01-11 18:00,B017,none,Packed by the due time.
-ORD-1023,Corvid Labs,Normal,2027-01-13 17:30,2027-01-13 15:38,no,0.00,2027-01-13 18:00,B025,none,Packed by the due time.
+ORD-1023,Corvid Labs,Normal,2027-01-13 17:30,2027-01-13 15:38,no,0.00,2027-01-13 18:00,B057,none,Packed by the due time.
 ORD-1024,Banyan Dental Lab,Normal,2027-01-12 17:30,2027-01-11 13:10,no,0.00,2027-01-11 18:00,B015 B016,none,Packed by the due time.
 ORD-1025,Quill Product Design,Normal,2027-01-13 17:30,2027-01-13 11:00,no,0.00,2027-01-13 18:00,B023,none,Packed by the due time.
-ORD-1026,Quill Product Design,Normal,2027-01-14 17:30,2027-01-14 15:30,no,0.00,2027-01-14 18:00,B033 B034,none,Packed by the due time.
-ORD-1027,Indus EV,Normal,2027-01-14 17:30,2027-01-14 15:34,no,0.00,2027-01-14 18:00,B040,none,Packed by the due time.
-ORD-1028,Tarang Audio,Normal,2027-01-14 17:30,2027-01-15 11:54,yes,18.40,2027-01-15 18:00,B037,print,"Parts were not ready in time, counting MJF cooling."
+ORD-1026,Quill Product Design,Normal,2027-01-14 17:30,2027-01-14 15:30,no,0.00,2027-01-14 18:00,B032 B033,none,Packed by the due time.
+ORD-1027,Indus EV,Normal,2027-01-14 17:30,2027-01-14 15:34,no,0.00,2027-01-14 18:00,B038,none,Packed by the due time.
+ORD-1028,Tarang Audio,Normal,2027-01-14 17:30,2027-01-15 11:54,yes,18.40,2027-01-15 18:00,B058,print,Parts were not ready in time. SLS cool-down is inside the machine occupancy.
 ORD-1029,Helix Biotech,Normal,2027-01-12 17:30,2027-01-12 13:26,no,0.00,2027-01-12 18:00,B018,none,Packed by the due time.
-ORD-1030,Saffron Toys,Normal,2027-01-15 17:30,2027-01-15 11:53,no,0.00,2027-01-15 18:00,B042,none,Packed by the due time.
-ORD-1031,Indus EV,Rush,2027-01-11 17:30,2027-01-12 13:11,yes,19.68,2027-01-12 18:00,B001,print,"Parts were not ready in time, counting MJF cooling."
-ORD-1032,Meridian Aero,Normal,2027-01-13 17:30,2027-01-13 15:34,no,0.00,2027-01-13 18:00,B029,none,Packed by the due time.
+ORD-1030,Saffron Toys,Normal,2027-01-15 17:30,2027-01-15 11:53,no,0.00,2027-01-15 18:00,B040,none,Packed by the due time.
+ORD-1031,Indus EV,Rush,2027-01-11 17:30,2027-01-12 13:11,yes,19.68,2027-01-12 18:00,B001,print,Parts were not ready in time. SLS cool-down is inside the machine occupancy.
+ORD-1032,Meridian Aero,Normal,2027-01-13 17:30,2027-01-13 15:34,no,0.00,2027-01-13 18:00,B028,none,Packed by the due time.
 ORD-1033,Kestrel Robotics,High,2027-01-12 17:30,2027-01-12 08:50,no,0.00,2027-01-12 18:00,B004,none,Packed by the due time.
-ORD-1034,Lumen Lighting,Normal,2027-01-14 17:30,2027-01-14 15:40,no,0.00,2027-01-14 18:00,B035 B036,none,Packed by the due time.
+ORD-1034,Lumen Lighting,Normal,2027-01-14 17:30,2027-01-14 15:40,no,0.00,2027-01-14 18:00,B034 B035,none,Packed by the due time.
 ORD-1035,Banyan Dental Lab,High,2027-01-13 17:30,2027-01-13 10:40,no,0.00,2027-01-13 18:00,B021,none,Packed by the due time.
-ORD-1036,Sahyadri Auto Components,Normal,2027-01-15 17:30,2027-01-15 16:52,no,0.00,2027-01-15 18:00,B041,none,Packed by the due time.
-ORD-1037,Pixelforge Studios,Normal,2027-01-15 17:30,2027-01-21 09:21,yes,135.85,2027-01-21 18:00,B059 B060,print,"Parts were not ready in time, counting MJF cooling."
+ORD-1036,Sahyadri Auto Components,Normal,2027-01-15 17:30,2027-01-15 16:52,no,0.00,2027-01-15 18:00,B039,none,Packed by the due time.
+ORD-1037,Pixelforge Studios,Normal,2027-01-15 17:30,2027-01-21 09:21,yes,135.85,2027-01-21 18:00,B059 B060,print,Parts were not ready in time. SLS cool-down is inside the machine occupancy.
 ORD-1038,Vayu Drones,Normal,2027-01-12 17:30,2027-01-12 13:26,no,0.00,2027-01-12 18:00,B013 B014,none,Packed by the due time.
-ORD-1039,Corvid Labs,Normal,2027-01-13 17:30,2027-01-13 11:00,no,0.00,2027-01-13 18:00,B026,none,Packed by the due time.
-ORD-1040,Saffron Toys,Normal,2027-01-15 17:30,2027-01-16 15:10,yes,21.67,2027-01-16 18:00,B045,print,"Parts were not ready in time, counting MJF cooling."
+ORD-1039,Corvid Labs,Normal,2027-01-13 17:30,2027-01-13 11:00,no,0.00,2027-01-13 18:00,B025,none,Packed by the due time.
+ORD-1040,Saffron Toys,Normal,2027-01-15 17:30,2027-01-16 15:10,yes,21.67,2027-01-16 18:00,B043,print,Parts were not ready in time. SLS cool-down is inside the machine occupancy.

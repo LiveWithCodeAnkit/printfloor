@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 
 from printfloor.loader import load_floor, load_overrides
 from printfloor.operators import OperatorBoard
-from printfloor.planner import PlanSettings, plan
+from printfloor.models import Machine, MachineInitial, Order, Overrides
+from printfloor.planner import PlanSettings, _dedicated_ready, _init_cursors, plan
 from printfloor.postproc import pack_orders
 
 
@@ -38,7 +39,7 @@ def test_one_operator_and_twenty_minutes_makes_more_orders_late():
     open_late = _late(PlanSettings(**shared))
     tight_late = _late(PlanSettings(**shared, operators=1, handling_minutes=20))
     assert open_late == 13
-    assert tight_late == 16
+    assert tight_late == 15
     machines, orders = load_floor()
     overrides = load_overrides()
     result = plan(machines, orders, overrides, PlanSettings(**shared, operators=1, handling_minutes=20))
@@ -50,3 +51,34 @@ def test_one_operator_and_twenty_minutes_makes_more_orders_late():
     for index, (start, end) in enumerate(visits):
         others = sum(1 for begin, finish in visits if begin < end and finish > start)
         assert others == 1, (index, start, others)
+
+
+def test_a_booked_operator_is_not_treated_as_free_and_the_board_is_not_consumed():
+    machine = Machine("SLA-T", "SLA", 200, 200, 200, ("Tough",), "Tough", "Idle", "")
+    order = Order(
+        "P2",
+        "C",
+        "part",
+        1,
+        "Tough",
+        "Raw",
+        ("SLA",),
+        20,
+        20,
+        10,
+        1,
+        datetime(2027, 1, 15, 17, 30),
+        "Normal",
+        "",
+    )
+    monday = datetime(2027, 1, 11, 8, 0)
+    overrides = Overrides(False, {}, {"SLA-T": MachineInitial("SLA-T", monday, "")})
+    cursor = _init_cursors((machine,), overrides)[0]
+    board = OperatorBoard(1, 20)
+    board.pin(monday)
+    ready = _dedicated_ready(cursor, order, 1, PlanSettings(operators=1, handling_minutes=20), board)
+    assert ready is not None
+    assert ready >= datetime(2027, 1, 11, 10, 8)
+    assert len(board.bookings) == 1
+    plain = _dedicated_ready(cursor, order, 1, PlanSettings())
+    assert plain == datetime(2027, 1, 11, 9, 48)

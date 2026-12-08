@@ -35,7 +35,7 @@ def write_outputs(
     packed = pack_orders(orders, published.builds, published.dye_pooling)
     by_outcome = {item.order_id: item for item in packed.outcomes}
     _builds_csv(out_dir / "builds.csv", published.builds)
-    _orders_csv(out_dir / "orders.csv", orders, published.builds, by_outcome)
+    _orders_csv(out_dir / "orders.csv", orders, published.builds, by_outcome, machines)
     _postproc_csv(out_dir / "postproc.csv", packed.tasks)
     _findings_csv(out_dir / "findings.csv", machines, orders, overrides)
     _schedule_json(out_dir / "schedule.json", published, by_outcome)
@@ -101,7 +101,37 @@ def _builds_csv(path: Path, builds: tuple[Build, ...]) -> None:
             )
 
 
-def _orders_csv(path: Path, orders, builds, by_outcome) -> None:
+def print_limited_reason(technologies: set[str]) -> str:
+    """Say which cool-down, if any, sits in the print. SLA and DLP have none."""
+
+    sls = "SLS" in technologies
+    mjf = "MJF" in technologies
+    if sls and mjf:
+        return (
+            "Parts were not ready in time. SLS cool-down is inside the machine; "
+            "MJF cooling is 6 hours after unload."
+        )
+    if sls:
+        return "Parts were not ready in time. SLS cool-down is inside the machine occupancy."
+    if mjf:
+        return "Parts were not ready in time. MJF cooling is 6 hours after unload."
+    return "Parts were not ready in time."
+
+
+def unscheduled_reason(order: Order, machines: tuple[Machine, ...]) -> str:
+    """Name a missing material only when no allowed machine lists that material."""
+
+    compatible = [
+        machine
+        for machine in machines
+        if machine.technology in order.allowed_technology and order.material in machine.materials_supported
+    ]
+    if not compatible:
+        return "No machine can run this material."
+    return "No allowed machine can hold one part."
+
+
+def _orders_csv(path: Path, orders, builds, by_outcome, machines: tuple[Machine, ...]) -> None:
     fields = [
         "order_id",
         "customer",
@@ -123,7 +153,7 @@ def _orders_csv(path: Path, orders, builds, by_outcome) -> None:
             used = [build.build_id for build in builds if any(oid == order.order_id for oid, _c in build.contents)]
             if item.kind == "unscheduled":
                 bottleneck = "data"
-                reason = "No machine can run this material."
+                reason = unscheduled_reason(order, machines)
             elif item.kind == "on_time":
                 bottleneck = "none"
                 reason = "Packed by the due time."
@@ -132,7 +162,12 @@ def _orders_csv(path: Path, orders, builds, by_outcome) -> None:
                 reason = "Parts were ready in time for a free bench. The technician queue missed the due time."
             else:
                 bottleneck = "print"
-                reason = "Parts were not ready in time, counting MJF cooling."
+                technologies = {
+                    build.technology
+                    for build in builds
+                    if any(order_id == order.order_id for order_id, _count in build.contents)
+                }
+                reason = print_limited_reason(technologies)
             writer.writerow(
                 {
                     "order_id": order.order_id,

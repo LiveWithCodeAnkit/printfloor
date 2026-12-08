@@ -51,6 +51,7 @@ from printfloor.timing import (
     hours_to_minutes_up,
     minimum_occupancy_hours,
     occupancy_hours,
+    packed_by_free_bench,
     place_operator_changeover,
     print_hours,
     snap_to_operator_window,
@@ -76,6 +77,9 @@ class PlanSettings:
     operator_pins: tuple[datetime, ...] = ()
     # When set, lead orders stay in the pool even if defer would have left them out.
     force_lead: bool = False
+    # (machine_id, start, end) intervals where that machine cannot be occupied.
+    # Empty on a normal plan. Replan fills this from machine_down events.
+    down_windows: tuple[tuple[str, datetime, datetime], ...] = ()
 
     def __post_init__(self) -> None:
         if self.rush_policy not in RUSH_POLICIES:
@@ -242,14 +246,20 @@ def _place_seed(
         if owner is not None:
             blocked.append(f"{machine.machine_id} would push {owner} past its due")
             continue
-        ready = _dedicated_ready(cursor, seed, remaining[seed.order_id], settings)
+        ready = _dedicated_ready(
+            cursor, seed, remaining[seed.order_id], settings, board if board.active else None
+        )
         if ready is None:
             continue
         candidates.append((ready, machine))
     if not candidates:
         for machine in feasible:
             ready = _dedicated_ready(
-                _cursor_for(cursors, machine.machine_id), seed, remaining[seed.order_id], settings
+                _cursor_for(cursors, machine.machine_id),
+                seed,
+                remaining[seed.order_id],
+                settings,
+                board if board.active else None,
             )
             if ready is not None:
                 candidates.append((ready, machine))
@@ -506,6 +516,47 @@ def _with_extra(pieces: list[tuple[Order, int]], order: Order, count: int) -> li
     return updated
 
 
+def _start_clear_of_downtime(machine: Machine, start: datetime, height: float, settings: PlanSettings) -> datetime:
+    """Move `start` so the print interval misses every down window on this machine.
+
+    A window that ends at `start` is already clear. The machine may start then.
+    """
+
+    windows = [item for item in settings.down_windows if item[0] == machine.machine_id]
+    if not windows:
+        return start
+    for _ in range(len(windows) + 2):
+        occupied_end = start + timedelta(
+            minutes=hours_to_minutes_up(occupancy_hours(machine.technology, height, settings.cooldown_basis))
+        )
+        unload = snap_to_operator_window(occupied_end)
+        blocking = [end for _mid, begin, end in windows if start < end and unload > begin]
+        if not blocking:
+            return start
+        start = snap_to_operator_window(max(blocking))
+    return start
+
+
+def _occupy_outside_downtime(
+    machine: Machine,
+    start: datetime,
+    height: float,
+    settings: PlanSettings,
+    board: OperatorBoard | None,
+) -> datetime:
+    """Pick a start outside downtime, then book the operator once at that start."""
+
+    for _ in range(len(settings.down_windows) + 3):
+        start = _start_clear_of_downtime(machine, start, height, settings)
+        if board is None or not board.active:
+            return start
+        peeked = board.clone().reserve(start)
+        if peeked == start:
+            return board.reserve(start)
+        start = peeked
+    return board.reserve(start) if board is not None else start
+
+
 def _apply(
     cursor: _Cursor,
     material: str,
@@ -528,7 +579,9 @@ def _apply(
         earliest = changeover_end
     unit_index = min(range(len(cursor.unit_free)), key=lambda index: (cursor.unit_free[index], index))
     start = snap_to_operator_window(max(earliest, cursor.engine_free, cursor.unit_free[unit_index]))
-    if board is not None:
+    if settings.down_windows:
+        start = _occupy_outside_downtime(machine, start, height, settings, board)
+    elif board is not None:
         start = board.reserve(start)
     print_end = start + timedelta(minutes=hours_to_minutes_up(print_hours(technology, height)))
     occupied_end = start + timedelta(
@@ -554,12 +607,23 @@ def _chunk_take(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings)
     return took, height
 
 
-def _dedicated_ready(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings) -> datetime | None:
-    """Parts-ready time if this machine runs the remaining quantity and nothing else."""
+def _dedicated_chunks(
+    cursor: _Cursor,
+    order: Order,
+    qty: int,
+    settings: PlanSettings,
+    board: OperatorBoard | None = None,
+) -> list[tuple[datetime, int]] | None:
+    """Each build's parts-ready time and how many pieces of `order` it holds.
+
+    When the operator board is active, reservations are simulated on a copy.
+    The real board is not changed until a build is committed.
+    """
 
     clone = cursor.clone()
+    simulated = board.clone() if board is not None and board.active else None
     left = qty
-    last: datetime | None = None
+    chunks: list[tuple[datetime, int]] = []
     known = _chunk_take(clone, order, left, settings)
     if known is None:
         return None
@@ -575,11 +639,37 @@ def _dedicated_ready(cursor: _Cursor, order: Order, qty: int, settings: PlanSett
                 return None
             took, height = known
         use = min(took, left)
-        timed = _apply(clone, order.material, height, settings)
+        timed = _apply(clone, order.material, height, settings, simulated)
         clone = timed.cursor
+        chunks.append((timed.parts_ready, use))
         left -= use
-        last = timed.parts_ready
-    return last
+    return chunks or None
+
+
+def _dedicated_ready(
+    cursor: _Cursor,
+    order: Order,
+    qty: int,
+    settings: PlanSettings,
+    board: OperatorBoard | None = None,
+) -> datetime | None:
+    """Parts-ready time if this machine runs the remaining quantity and nothing else."""
+
+    chunks = _dedicated_chunks(cursor, order, qty, settings, board)
+    if not chunks:
+        return None
+    return max(ready for ready, _count in chunks)
+
+
+def _dedicated_packed(cursor: _Cursor, order: Order, qty: int, settings: PlanSettings) -> datetime | None:
+    """Packed time on a free bench. Parts-ready before the due time is not enough."""
+
+    chunks = _dedicated_chunks(cursor, order, qty, settings)
+    if not chunks:
+        return None
+    first = min(ready for ready, _count in chunks)
+    last = max(ready for ready, _count in chunks)
+    return packed_by_free_bench(first, last, order, cursor.machine.technology)
 
 
 def _reason(
@@ -1116,8 +1206,8 @@ def _savable(
         cursor = _cursor_for(cursors, machine.machine_id)
         if _blocked_owner(order, qty, cursor, open_orders, remaining, machines, settings) is not None:
             continue
-        unload = _dedicated_ready(cursor, order, qty, settings)
-        if unload is not None and unload <= order.due:
+        packed = _dedicated_packed(cursor, order, qty, settings)
+        if packed is not None and packed <= order.due:
             return True
     return False
 
@@ -1148,8 +1238,8 @@ def _blocked_owner(
         feasible = _feasible(order, machines)
         if len(feasible) != 1 or feasible[0].machine_id != machine_id:
             continue
-        unload = _dedicated_ready(cursor, order, remaining[order.order_id], settings)
-        if unload is not None and unload <= order.due:
+        packed = _dedicated_packed(cursor, order, remaining[order.order_id], settings)
+        if packed is not None and packed <= order.due:
             live.append(order)
     if not live:
         return None
@@ -1157,7 +1247,7 @@ def _blocked_owner(
     if after is None:
         return None
     for order in live:
-        later = _dedicated_ready(after, order, remaining[order.order_id], settings)
+        later = _dedicated_packed(after, order, remaining[order.order_id], settings)
         if later is None or later > order.due:
             return order.order_id
     return None

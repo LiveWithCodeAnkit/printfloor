@@ -3,6 +3,12 @@
 The order id comes from the caller. Nothing in the dispatch treats a named
 order as special. Dropping it is the outsourcing question: how many of the
 orders that remain are still late, and what the score becomes.
+
+The counterfactual uses the published settings and the same passes as the
+printed schedule: one dispatch, the reorder, then the local search. The order
+is removed before the dispatch, so it is absent from every pass. The full
+policy sweep is not repeated. That is intentional. The question is this
+schedule without the order, not a new choice of rush policy or density.
 """
 
 from __future__ import annotations
@@ -11,7 +17,7 @@ from dataclasses import dataclass
 
 from printfloor.models import Machine, Order, Overrides
 from printfloor.planner import PlanSettings, is_long_exclusive, plan
-from printfloor.scoring import Scenario, _evaluate, _reorder
+from printfloor.scoring import Scenario, _evaluate, _local_search, _reorder
 
 
 @dataclass(frozen=True)
@@ -51,8 +57,9 @@ def plan_without(
         raise ValueError(f"no order {order_id}")
     kept = tuple(order for order in orders if order.order_id != order_id)
     scenario = _evaluate(machines, kept, overrides, settings, plan)
-    revised, _before, after, _note = _reorder(machines, kept, overrides, scenario, plan, PlanSettings)
-    return Removal(order_id, after, revised.packed_score, revised.packed_late_ids)
+    revised, _before, _after, _note = _reorder(machines, kept, overrides, scenario, plan, PlanSettings)
+    revised, _search_note = _local_search(machines, kept, overrides, revised, plan, PlanSettings)
+    return Removal(order_id, revised.late_packed, revised.packed_score, revised.packed_late_ids)
 
 
 def settings_from(published: Scenario) -> PlanSettings:
@@ -89,7 +96,7 @@ def removal_lines(
         saved_text = ", ".join(saved) if saved else "none"
         newly_text = ", ".join(newly) if newly else "none"
         lines.append(
-            f"Remove {order_id} and plan again with the same rules: {revised.late_packed} late "
+            f"Remove {order_id} and plan again with the same dispatch, reorder, and local search: {revised.late_packed} late "
             f"among the orders that remain. The printed plan has {published.late_packed} late, and "
             f"this order {place}. Score {revised.packed_score:.2f} versus {published.packed_score:.2f}. "
             f"Orders that were late and finish on time without it: {saved_text}. "

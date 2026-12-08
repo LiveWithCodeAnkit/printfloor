@@ -23,6 +23,13 @@ class OperatorBoard:
         self.handling_minutes = handling_minutes
         self.bookings: list[tuple[datetime, datetime]] = []
 
+    def clone(self) -> OperatorBoard:
+        """A copy. Estimates reserve on the copy and leave this board unchanged."""
+
+        other = OperatorBoard(self.operators, self.handling_minutes)
+        other.bookings = list(self.bookings)
+        return other
+
     @property
     def active(self) -> bool:
         return self.operators is not None and self.handling_minutes > 0

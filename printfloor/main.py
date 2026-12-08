@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         newly_text = ", ".join(newly) if newly else "none"
         print(
             f"Remove {args.order_id} ({place} on the printed plan, {len(baseline_late)} late). "
-            f"Same rules again: {revised.late_packed} late, score {revised.packed_score:.2f}. "
+            f"Same dispatch, reorder, and local search: {revised.late_packed} late, score {revised.packed_score:.2f}. "
             f"Previously late orders that finish on time: {saved_text}. "
             f"Orders that become late: {newly_text}."
         )

@@ -38,15 +38,22 @@ def replan_text(
         )
     old_builds = tuple(_build_from(row) for row in schedule["builds"])
     parsed = [_parse_event(text) for text in events]
-    down = {item["machine"]: item for item in parsed if item["kind"] == "machine_down"}
+    down = [item for item in parsed if item["kind"] == "machine_down"]
     frozen: list[Build] = []
     cancelled: list[Build] = []
     for build in old_builds:
         if build.start is None or build.start >= now:
             continue
-        window = down.get(build.machine_id)
+        window = next(
+            (
+                item
+                for item in down
+                if item["machine"] == build.machine_id and item["start"] <= now < item["end"]
+            ),
+            None,
+        )
         in_progress = build.unload is None or build.unload > now
-        if window is not None and in_progress and window["start"] <= now < window["end"]:
+        if window is not None and in_progress:
             cancelled.append(build)
             continue
         frozen.append(build)
@@ -70,6 +77,10 @@ def replan_text(
             continue
         replanned.append(order if left == order.qty else replace(order, qty=left))
     fresh = _hold_machines(machines, overrides, frozen, down, now)
+    settings = replace(
+        settings,
+        down_windows=tuple((item["machine"], item["start"], item["end"]) for item in down),
+    )
     pins: list[datetime] = []
     if settings.operators is not None and settings.handling_minutes > 0:
         for build in frozen:
@@ -80,8 +91,19 @@ def replan_text(
         settings = replace(settings, operator_pins=tuple(pins))
     result = plan(machines, tuple(replanned), fresh, settings)
     fresh_builds = _unique_ids(result.builds, frozen, cancelled)
-    packed = pack_orders(tuple(replanned), fresh_builds, settings.dye_pooling)
+    packed = pack_frozen_and_new(tuple(working), frozen, fresh_builds, settings.dye_pooling)
     return _diff(now, events, frozen, cancelled, fresh_builds, schedule, packed)
+
+
+def pack_frozen_and_new(orders, frozen, fresh, dye_pooling: str = "off"):
+    """Pack each order from the parts already on a machine and the parts planned now.
+
+    Frozen contents are not planned again, so they are not in `fresh`. Passing
+    both sets is what makes a split order wait for every piece. Passing either
+    set twice would prep the same pieces twice.
+    """
+
+    return pack_orders(tuple(orders), tuple(frozen) + tuple(fresh), dye_pooling)
 
 
 def _unique_ids(builds: tuple[Build, ...], frozen: list[Build], cancelled: list[Build]) -> tuple[Build, ...]:
@@ -112,9 +134,11 @@ def _hold_machines(machines, overrides, frozen, down, now) -> Overrides:
         for build in frozen:
             if build.machine_id == machine.machine_id and build.unload is not None and build.unload > free:
                 free = build.unload
-        window = down.get(machine.machine_id)
-        if window is not None and window["start"] <= now < window["end"] and window["end"] > free:
-            free = window["end"]
+        for window in down:
+            if window["machine"] != machine.machine_id:
+                continue
+            if window["start"] <= now < window["end"] and window["end"] > free:
+                free = window["end"]
         if current is None:
             from printfloor.models import MachineInitial
 

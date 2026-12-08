@@ -362,6 +362,28 @@ class AloneFinish:
     build_starts: tuple[datetime, ...]
 
 
+def packed_by_free_bench(
+    first_ready: datetime,
+    last_ready: datetime,
+    order: Order,
+    technology: str,
+) -> datetime:
+    """When a free bench would pack the order. Does not book a technician.
+
+    Same estimate as `earliest_alone_finish`: the last part's chain from the
+    last ready time, and the whole order's labour divided across the bench
+    from the first ready time. Shift and lunch are in `add_technician_minutes`.
+    The live queue is not. An estimate must not take a slot the real pack will need.
+    """
+
+    labour = estimate_labour(order, technology)
+    parallel_minutes = math.ceil(labour.total_minutes / TECHNICIAN_COUNT)
+    return max(
+        add_technician_minutes(last_ready, labour.last_part_chain_minutes),
+        add_technician_minutes(first_ready, parallel_minutes),
+    )
+
+
 def earliest_alone_finish(
     order: Order,
     machine: Machine,
@@ -402,14 +424,9 @@ def earliest_alone_finish(
         engine_ready = unload
         unit_ready[unit_index] = unload + timedelta(minutes=hours_to_minutes_up(cool))
         ready_times.append(unit_ready[unit_index])
-    labour = estimate_labour(order, machine.technology)
     first_ready = min(ready_times)
     last_ready = max(ready_times)
-    parallel_minutes = math.ceil(labour.total_minutes / TECHNICIAN_COUNT)
-    packed_at = max(
-        add_technician_minutes(last_ready, labour.last_part_chain_minutes),
-        add_technician_minutes(first_ready, parallel_minutes),
-    )
+    packed_at = packed_by_free_bench(first_ready, last_ready, order, machine.technology)
     return AloneFinish(
         machine_id=machine.machine_id,
         technology=machine.technology,

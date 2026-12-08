@@ -184,14 +184,14 @@ def present(
     )
     published, search_note = _local_search(machines, orders, overrides, published, plan, PlanSettings)
     reorder_note = f"{reorder_note} {search_note}"
-    _write(scenarios, scenario_path, count, scored)
+    _write(scenarios, scenario_path, count, scored, published)
     gap = technology_hours(machines, orders, published.builds, overrides, published.cooldown_basis)
     lines = [
         _comparison(count, scored),
         "",
         reorder_note,
         "",
-        _table(scenarios, count, scored),
+        _table(scenarios, count, scored, published),
         "",
         _hours_text(gap),
         "",
@@ -442,7 +442,21 @@ def _mark(item: Scenario, count: Scenario, scored: Scenario) -> str:
     return "+".join(names) if names else "no"
 
 
-def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scenario) -> None:
+def _chosen_label(item: Scenario, count: Scenario, scored: Scenario) -> str:
+    """Sweep marks stay on the sweep. `published` is the schedule after reorder and local search."""
+
+    if item.role == "published":
+        return "published"
+    return _mark(item, count, scored)
+
+
+def _write(
+    scenarios: list[Scenario],
+    path: Path,
+    count: Scenario,
+    scored: Scenario,
+    published: Scenario,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fields = [
         "role",
@@ -470,7 +484,8 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
-        for item in scenarios:
+        stamped = replace(published, role="published")
+        for item in (*scenarios, stamped):
             writer.writerow(
                 {
                     "role": item.role,
@@ -493,25 +508,34 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
                     "labour_limited": item.labour_limited,
                     "spill_builds": item.spill_builds,
                     "n_builds": item.n_builds,
-                    "chosen": _mark(item, count, scored),
+                    "chosen": _chosen_label(item, count, scored),
                 }
             )
 
 
-def _table(scenarios: list[Scenario], count: Scenario, scored: Scenario) -> str:
+def _table(
+    scenarios: list[Scenario],
+    count: Scenario,
+    scored: Scenario,
+    published: Scenario | None = None,
+) -> str:
     lines = [
         "Scores use weight x (1 h + min(late hours, 24 h) + 0.05 x hours past 24).",
         "Eligible rows are packing 0.35, cool-down full, alternatives off, dye off, slope 0.05.",
+        "count+score is the sweep winner before reorder and local search. published is the schedule that is printed.",
         "Density 0.30 and 0.40, the other cool-down, dye, alternatives, cap 48, equal weights, and slope 0 are sensitivity. They are not the plan.",
         (
-            f"{'':6} {'role':<11} {'rush':<12} {'orient':<16} {'cool':<12} {'dens':>5} "
+            f"{'':10} {'role':<11} {'rush':<12} {'orient':<16} {'cool':<12} {'dens':>5} "
             f"{'cap':>4} {'w':<7} {'packed':>10} {'late':>5}"
         ),
     ]
-    for item in scenarios:
-        mark = _mark(item, count, scored)
+    shown = list(scenarios)
+    if published is not None:
+        shown.append(replace(published, role="published"))
+    for item in shown:
+        mark = _chosen_label(item, count, scored)
         lines.append(
-            f"{mark:<6} {item.role:<11} {item.rush_policy:<12} {item.orientation_policy:<16} "
+            f"{mark:<10} {item.role:<11} {item.rush_policy:<12} {item.orientation_policy:<16} "
             f"{item.cooldown_basis:<12} {item.packing_density:5.2f} {item.late_cap:4.0f} "
             f"{item.weight_profile:<7} {item.packed_score:10.2f} {item.late_packed:5d}"
         )
@@ -678,7 +702,10 @@ def _local_search(machines, orders, overrides, scenario: Scenario, plan, setting
     before = scenario.late_packed
     current = scenario
     kept = 0
+    moves: list[str] = []
     for order_id in hopeless:
+        before_ids = set(current.packed_late_ids)
+        before_score = current.packed_score
         settings = settings_type(
             rush_policy=current.rush_policy,
             orientation_policy=current.orientation_policy,
@@ -693,11 +720,22 @@ def _local_search(machines, orders, overrides, scenario: Scenario, plan, setting
         )
         trial = _evaluate(machines, orders, overrides, settings, plan)
         if trial.late_packed <= current.late_packed and trial.packed_score + 1e-6 < current.packed_score:
+            after_ids = set(trial.packed_late_ids)
+            became = sorted(after_ids - before_ids)
+            saved = sorted(before_ids - after_ids)
+            moves.append(
+                f"led {order_id}: score {before_score:.2f} -> {trial.packed_score:.2f} "
+                f"(down {before_score - trial.packed_score:.2f}); "
+                f"newly late {', '.join(became) if became else 'none'}; "
+                f"no longer late {', '.join(saved) if saved else 'none'}"
+            )
             current = trial
             kept += 1
+    detail = " ".join(moves) if moves else "No move was kept."
     note = (
         f"Local search tried leading each of {len(hopeless)} orders that are more than "
-        f"{LATE_HOUR_CAP:.0f} h late. Accepted {kept}. Late count {before} then {current.late_packed}."
+        f"{LATE_HOUR_CAP:.0f} h late. Accepted {kept}. Late count {before} then {current.late_packed}. "
+        f"{detail}"
     )
     return current, note
 

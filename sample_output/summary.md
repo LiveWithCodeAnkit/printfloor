@@ -2,10 +2,10 @@
 
 Printed schedule: fewest late orders, defer, best_throughput, density 0.35, cool-down full.
 On time: 30. Late: 9. Not scheduled (no machine for the material): ORD-1002.
-Reorder: scheduling the 3 orders that are late by at most 24 h first cut the late count from 13 to 11. Local search tried leading each of 10 orders that are more than 24 h late. Accepted 1. Late count 11 then 9.
-Late count before the reorder: 13. The reorder reached 11. The printed schedule has 9 late orders.
+Reorder: scheduling the 2 orders that are late by at most 24 h first cut the late count from 13 to 10. Local search tried leading each of 10 orders that are more than 24 h late. Accepted 1. Late count 10 then 9. led ORD-1031: score 3510.07 -> 2579.45 (down 930.62); newly late ORD-1017, ORD-1028, ORD-1040; no longer late ORD-1006, ORD-1010, ORD-1027, ORD-1030
+Late count before the reorder: 13. The reorder reached 10. The printed schedule has 9 late orders.
 
-Lowest capped score among the same README settings: defer, best_throughput, late 13, score 3791.97.
+Lowest capped score among the same README settings: defer, best_throughput, late 13, score 3799.13.
 Each late order scores weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24). Density 0.40 is not eligible.
 Powder machines are carrying about one and a half weeks more work than this week holds. On the chart, SLS-1, SLS-2, and MJF-1 run on time through Friday morning and are late after that.
 fill_% on a powder build is bounding-box volume / (build height × bed area). The README 35% is that number when a build holds two or more parts. A platform build's fill_% is footprint area / platform area.

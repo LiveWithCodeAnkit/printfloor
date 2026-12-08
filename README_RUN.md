@@ -8,9 +8,9 @@ Use the virtualenv in this folder. Do not use the system `python`.
 .venv\Scripts\python.exe -m printfloor.main plan
 ```
 
-`show` prints the parsed floor. `validate` prints the findings and the capacity table. `plan` writes `out/` (builds, orders, post-processing, findings, `schedule.json`, `gantt.png`, `summary.md`, `scenarios.csv`) and `recommendations.md`.
+`show` prints the parsed floor. `validate` prints the findings and the capacity table. `plan` writes `out/` (builds, orders, post-processing, findings, `schedule.json`, `gantt.png`, `summary.md`, `scenarios.csv`, `recommendations.md`).
 
-`sample_output/` is a copy of a finished run, including two replan diffs. A reviewer can read it without running the planner.
+`sample_output/` is a copy of a finished run, including three replan diffs. A reviewer can read it without running the planner.
 
 ## Tests
 
@@ -59,7 +59,7 @@ The printed plan does not queue starts. Unlimited operators and 0 handling minut
 .venv\Scripts\python.exe -m printfloor.main plan --operators 1 --handling-minutes 20
 ```
 
-Only that many start and unload visits can happen at once, and each visit must finish inside 08:00–20:00. The same flags work on `replan`. On the unconstrained dispatch the late count is 13. With one operator and 20 minutes it is 16, then 14 after the reorder. The printed plan, which does not queue visits, has 9 late orders after the local search.
+Only that many start and unload visits can happen at once, and each visit must finish inside 08:00–20:00. The same flags work on `replan`. On the unconstrained dispatch the late count is 13. With one operator and 20 minutes it is 15 before the reorder. The printed plan, which does not queue visits, has 9 late orders after the local search.
 
 SLS cool-down `excl_warmup` is a sensitivity row in `scenarios.csv`, not a replan event. The printed plan uses `full`.
 
