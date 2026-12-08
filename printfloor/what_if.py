@@ -63,6 +63,8 @@ def settings_from(published: Scenario) -> PlanSettings:
         cooldown_basis=published.cooldown_basis,
         use_alternatives=published.use_alternatives,
         dye_pooling=published.dye_pooling,
+        operators=published.operators,
+        handling_minutes=published.handling_minutes,
     )
 
 

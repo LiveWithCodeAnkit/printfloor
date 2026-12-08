@@ -26,8 +26,16 @@ def replan_text(
     schedule: dict,
     now: datetime,
     events: list[str],
+    operators: int | None = None,
+    handling_minutes: int | None = None,
 ) -> str:
     settings = _settings(schedule)
+    if operators is not None or handling_minutes is not None:
+        settings = replace(
+            settings,
+            operators=settings.operators if operators is None else operators,
+            handling_minutes=settings.handling_minutes if handling_minutes is None else handling_minutes,
+        )
     old_builds = tuple(_build_from(row) for row in schedule["builds"])
     parsed = [_parse_event(text) for text in events]
     down = {item["machine"]: item for item in parsed if item["kind"] == "machine_down"}
@@ -62,6 +70,14 @@ def replan_text(
             continue
         replanned.append(order if left == order.qty else replace(order, qty=left))
     fresh = _hold_machines(machines, overrides, frozen, down, now)
+    pins: list[datetime] = []
+    if settings.operators is not None and settings.handling_minutes > 0:
+        for build in frozen:
+            if build.start is not None and build.start >= now:
+                pins.append(build.start)
+            if build.unload is not None and build.unload >= now:
+                pins.append(build.unload)
+        settings = replace(settings, operator_pins=tuple(pins))
     result = plan(machines, tuple(replanned), fresh, settings)
     fresh_builds = _unique_ids(result.builds, frozen, cancelled)
     packed = pack_orders(tuple(replanned), fresh_builds, settings.dye_pooling)
@@ -164,6 +180,8 @@ def _settings(schedule: dict) -> PlanSettings:
         cooldown_basis=raw["cooldown_basis"],
         use_alternatives=bool(raw["use_alternatives"]),
         dye_pooling=raw["dye_pooling"],
+        operators=raw.get("operators"),
+        handling_minutes=int(raw.get("handling_minutes") or 0),
     )
 
 

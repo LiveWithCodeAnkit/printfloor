@@ -115,11 +115,15 @@ def main(argv: list[str] | None = None) -> int:
     plan_cmd.add_argument("--rush-policy", default=None, choices=RUSH_POLICIES)
     plan_cmd.add_argument("--packing-density", type=float, default=None)
     plan_cmd.add_argument("--orientation-policy", default=None, choices=ORIENTATION_POLICIES)
+    plan_cmd.add_argument("--operators", type=int, default=None)
+    plan_cmd.add_argument("--handling-minutes", type=int, default=None)
 
     replan = sub.add_parser("replan", help="Freeze builds that already started and plan the rest")
     replan.add_argument("--now", required=True)
     replan.add_argument("--event", action="append", default=[])
     replan.add_argument("--schedule", default="out/schedule.json")
+    replan.add_argument("--operators", type=int, default=None)
+    replan.add_argument("--handling-minutes", type=int, default=None)
 
     what_if = sub.add_parser("what_if", help="Plan again with one order left off the floor")
     what_if.add_argument("action", choices=["remove"])
@@ -145,7 +149,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "plan":
         forced = None
-        if args.rush_policy is not None or args.packing_density is not None or args.orientation_policy is not None:
+        wants_operators = args.operators is not None or args.handling_minutes is not None
+        if args.operators is not None and args.operators < 1:
+            print("operators must be at least 1.", file=sys.stderr)
+            return 2
+        if args.handling_minutes is not None and args.handling_minutes < 0:
+            print("handling minutes must be >= 0.", file=sys.stderr)
+            return 2
+        if (
+            args.rush_policy is not None
+            or args.packing_density is not None
+            or args.orientation_policy is not None
+            or wants_operators
+        ):
             if args.packing_density is not None and not 0 < args.packing_density <= 1:
                 print("packing density must be between 0 and 1.", file=sys.stderr)
                 return 2
@@ -153,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
                 rush_policy=args.rush_policy or RUSH_POLICY,
                 packing_density=args.packing_density if args.packing_density is not None else BED_PACK_FRACTION,
                 orientation_policy=args.orientation_policy or ORIENTATION_POLICY,
+                operators=args.operators,
+                handling_minutes=0 if args.handling_minutes is None else args.handling_minutes,
             )
         machines, orders = load_floor()
         overrides = load_overrides()
@@ -172,7 +190,16 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.fromisoformat(args.now)
         machines, orders = load_floor()
         overrides = load_overrides()
-        text = replan_text(machines, orders, overrides, load_schedule(schedule_path), now, args.event)
+        text = replan_text(
+            machines,
+            orders,
+            overrides,
+            load_schedule(schedule_path),
+            now,
+            args.event,
+            operators=args.operators,
+            handling_minutes=args.handling_minutes,
+        )
         diff_path = Path("out") / "replan_diff.md"
         diff_path.parent.mkdir(parents=True, exist_ok=True)
         diff_path.write_text(text, encoding="utf-8")

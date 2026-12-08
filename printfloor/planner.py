@@ -17,7 +17,9 @@ from printfloor.config import (
     BED_PACK_FRACTION,
     BED_TECHS,
     DYE_POOLING,
+    HANDLING_MINUTES,
     HORIZON_END,
+    OPERATOR_CONCURRENCY,
     LONG_BUILD_HOURS,
     MJF_BUILD_UNITS,
     MJF_OFF_MACHINE_COOL_HOURS,
@@ -40,6 +42,7 @@ from printfloor.geometry import (
     shelf_pack,
 )
 from printfloor.models import Build, Machine, Order, Overrides
+from printfloor.operators import OperatorBoard
 from printfloor.scoring import total_score
 from printfloor.timing import (
     changeover_minutes,
@@ -66,6 +69,13 @@ class PlanSettings:
     dye_pooling: str = DYE_POOLING
     # Filled by the reorder pass from the previous run. Empty during the sweep.
     lead_order_ids: frozenset[str] = frozenset()
+    # None operators, or zero handling minutes, does not queue starts.
+    operators: int | None = OPERATOR_CONCURRENCY
+    handling_minutes: int = HANDLING_MINUTES
+    # Visits already promised (a frozen build). Replan fills this. A fresh plan does not.
+    operator_pins: tuple[datetime, ...] = ()
+    # When set, lead orders stay in the pool even if defer would have left them out.
+    force_lead: bool = False
 
     def __post_init__(self) -> None:
         if self.rush_policy not in RUSH_POLICIES:
@@ -78,6 +88,10 @@ class PlanSettings:
             raise ValueError(f"unknown cooldown basis {self.cooldown_basis!r}")
         if self.dye_pooling not in ("off", "on"):
             raise ValueError(f"unknown dye_pooling {self.dye_pooling!r}")
+        if self.operators is not None and self.operators < 1:
+            raise ValueError("operators must be at least 1")
+        if self.handling_minutes < 0:
+            raise ValueError("handling_minutes must be >= 0")
 
 
 @dataclass(frozen=True)
@@ -136,6 +150,9 @@ def plan(
                 )
             )
     builds: list[Build] = []
+    board = OperatorBoard(settings.operators, settings.handling_minutes)
+    for moment in settings.operator_pins:
+        board.pin(moment)
     guard = 0
     while any(qty > 0 for qty in remaining.values()):
         guard += 1
@@ -161,6 +178,12 @@ def plan(
         if len(filtered) != len(pool):
             pool = filtered
             pool_name = "ahead of a long one-part order"
+        if settings.force_lead and settings.lead_order_ids:
+            already = {order.order_id for order in pool}
+            for order in open_orders:
+                if order.order_id in settings.lead_order_ids and order.order_id not in already:
+                    pool.append(order)
+                    already.add(order.order_id)
         seed = min(
             pool,
             key=lambda order: (
@@ -179,6 +202,7 @@ def plan(
             open_orders,
             settings,
             len(builds) + 1,
+            board,
         )
         if placed is None:
             unscheduled.append((seed.order_id, "No feasible machine could take the next build. The order is kept."))
@@ -207,6 +231,7 @@ def _place_seed(
     open_orders: list[Order],
     settings: PlanSettings,
     number: int,
+    board: OperatorBoard,
 ) -> tuple[Build, _Cursor, dict[str, int]] | None:
     feasible = _feasible(seed, machines)
     blocked: list[str] = []
@@ -243,7 +268,7 @@ def _place_seed(
     if packed is None:
         return None
     pieces, height, fill_ratio = packed
-    timed = _apply(cursor, seed.material, height, settings)
+    timed = _apply(cursor, seed.material, height, settings, board)
     used = {order.order_id: count for order, count in pieces}
     if used.get(seed.order_id, 0) < 1:
         return None
@@ -481,7 +506,13 @@ def _with_extra(pieces: list[tuple[Order, int]], order: Order, count: int) -> li
     return updated
 
 
-def _apply(cursor: _Cursor, material: str, height: float, settings: PlanSettings) -> _Timed:
+def _apply(
+    cursor: _Cursor,
+    material: str,
+    height: float,
+    settings: PlanSettings,
+    board: OperatorBoard | None = None,
+) -> _Timed:
     machine = cursor.machine
     technology = machine.technology
     swap = changeover_minutes(machine, material, cursor.loaded)
@@ -497,9 +528,15 @@ def _apply(cursor: _Cursor, material: str, height: float, settings: PlanSettings
         earliest = changeover_end
     unit_index = min(range(len(cursor.unit_free)), key=lambda index: (cursor.unit_free[index], index))
     start = snap_to_operator_window(max(earliest, cursor.engine_free, cursor.unit_free[unit_index]))
+    if board is not None:
+        start = board.reserve(start)
     print_end = start + timedelta(minutes=hours_to_minutes_up(print_hours(technology, height)))
-    occupied_end = start + timedelta(minutes=hours_to_minutes_up(occupancy_hours(technology, height, settings.cooldown_basis)))
+    occupied_end = start + timedelta(
+        minutes=hours_to_minutes_up(occupancy_hours(technology, height, settings.cooldown_basis))
+    )
     unload = snap_to_operator_window(occupied_end)
+    if board is not None:
+        unload = board.reserve(unload)
     units = list(cursor.unit_free)
     units[unit_index] = unload + timedelta(minutes=hours_to_minutes_up(cursor.cool_hours))
     updated = _Cursor(machine, material, unload, units, cursor.cool_hours)
@@ -618,11 +655,14 @@ def _render(
     builds: tuple[Build, ...],
     unscheduled: tuple[tuple[str, str], ...],
 ) -> str:
+    dispatch = (
+        f"Dispatch  rush_policy={settings.rush_policy}  packing_density={settings.packing_density:g}  "
+        f"orientation_policy={settings.orientation_policy}  sls_cooldown={settings.cooldown_basis}"
+    )
+    if settings.operators is not None and settings.handling_minutes > 0:
+        dispatch += f"  operators={settings.operators}  handling_minutes={settings.handling_minutes}"
     lines = [
-        (
-            f"Dispatch  rush_policy={settings.rush_policy}  packing_density={settings.packing_density:g}  "
-            f"orientation_policy={settings.orientation_policy}  sls_cooldown={settings.cooldown_basis}"
-        ),
+        dispatch,
         (
             "Objective: weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24). On time scores 0. "
             "Lateness is parts-ready versus due. MJF parts are ready at unload plus the off-machine cool. "

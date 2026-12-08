@@ -81,6 +81,8 @@ Each line is the choice, then the alternative that was rejected.
 
 26. **A removed order is a what-if, not a dropped order.** `what_if remove <id>` plans the week again without that order and reports the late count and the score. The order stays in `orders.csv`. New builds in a replan use `R-B` ids so they cannot collide with a frozen `B001`.
 
+27. **Operators are unlimited unless the command says otherwise.** `None` operators, or 0 handling minutes, does not queue a start or an unload. `--operators N --handling-minutes M` allows N visits at once. Each visit lasts M minutes and must finish inside 08:00–20:00. The printed plan uses the default. One operator and 20 minutes is a sensitivity row and a flag, including on replan. After the printed plan, a local search tries leading each order that is already more than 24 h late, and keeps the try only when the score falls and the late count does not rise.
+
 ### Not decided yet
 
 Campaign timing for PA11 and TPU, and whether a 70-minute paint block is the right atomic unit, wait for a later milestone. M3 pays a material change when the loaded material differs. It does not yet batch PA11 and TPU to avoid a second clean.

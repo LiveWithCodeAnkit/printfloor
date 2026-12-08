@@ -89,3 +89,5 @@ Append-only log. Later milestones add to this file; they do not quietly replace 
 39. **`fill_%` is the build, not the whole machine.** Powder: bounding-box mm³ / (height × bed XY). Platform: footprint area / platform area. The 35% rule is the powder ratio, and only when the build holds two or more parts.
 
 40. **Replan build ids start at `R-B001`.** Frozen and scrapped ids stay as they were. A new build never reuses them.
+
+41. **A start and an unload each need an operator only when a headcount and a handling time are both set.** The default is no queue. Handling that would end after 20:00 moves to the next morning at 08:00. Frozen visits at or after `now` stay where they were and occupy the queue.

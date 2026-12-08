@@ -1,7 +1,7 @@
 """Write the files a reviewer can open without reading the log.
 
-`out/` gets the tables, the gantt, and `summary.md`. `recommendations.md` is
-also written next to `out/` so the manager note is in the repo.
+`out/` gets the tables, the gantt, `summary.md`, and `recommendations.md`.
+The committed copy of a finished run lives in `sample_output/`.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from printfloor.config import HORIZON_END, OPERATOR_CONCURRENCY, PLAN_START
+from printfloor.config import HORIZON_END, PLAN_START
 from printfloor.models import Build, Machine, Order, Overrides
 from printfloor.postproc import pack_orders
 from printfloor.scoring import Scenario, TechHours, _hours_text
@@ -55,7 +55,6 @@ def write_outputs(
         published.builds,
     )
     (out_dir / "recommendations.md").write_text(note, encoding="utf-8")
-    (out_dir.parent / "recommendations.md").write_text(note, encoding="utf-8")
 
 
 def _builds_csv(path: Path, builds: tuple[Build, ...]) -> None:
@@ -195,6 +194,8 @@ def _schedule_json(path: Path, published: Scenario, by_outcome) -> None:
             "cooldown_basis": published.cooldown_basis,
             "use_alternatives": published.use_alternatives,
             "dye_pooling": published.dye_pooling,
+            "operators": published.operators,
+            "handling_minutes": published.handling_minutes,
         },
         "builds": [
             {
@@ -297,7 +298,7 @@ def _summary_md(published, scored, gap, reorder_note, late_before, late_after, b
         f"Printed schedule: fewest late orders, {published.rush_policy}, {published.orientation_policy}, density {published.packing_density:.2f}, cool-down {published.cooldown_basis}.",
         f"On time: {len(on_time)}. Late: {len(late)}. Not scheduled (no machine for the material): {', '.join(data) if data else 'none'}.",
         reorder_note,
-        f"Late count before that reorder: {late_before}. After: {late_after}.",
+        f"Late count before the reorder: {late_before}. The reorder reached {late_after}. The printed schedule has {len(late)} late orders.",
         "",
         f"Lowest capped score among the same README settings: {scored.rush_policy}, {scored.orientation_policy}, late {scored.late_packed}, score {scored.packed_score:.2f}.",
         "Each late order scores weight × (1 h + min(late hours, 24 h) + 0.05 × hours past 24). Density 0.40 is not eligible.",
@@ -391,8 +392,6 @@ def _recommendations(
     lines.append("## Questions that move the plan")
     lines.append("")
     lines.extend(_question_lines(scenarios, published))
-    if OPERATOR_CONCURRENCY is None:
-        lines.append("- Operator headcount is not in the model. Starts are limited by the 08:00–20:00 window, not by how many people can stand at a machine. A real headcount would move every start that currently overlaps.")
     lines.append("")
     lines.append("## Hours, so the 219-versus-129 question has a place to live")
     lines.append("")
@@ -454,7 +453,7 @@ def _question_lines(scenarios: list[Scenario], published: Scenario) -> list[str]
         return ["- The sweep did not keep a row matching the printed schedule."]
     ranked = []
     for item in scenarios:
-        if item is base or item.role != "sensitivity":
+        if item is base or item.role != "sensitivity" or item.operators is not None:
             continue
         ranked.append((abs(item.late_packed - base.late_packed), abs(item.packed_score - base.packed_score), item))
     ranked.sort(key=lambda row: (-row[0], -row[1]))
@@ -482,6 +481,15 @@ def _question_lines(scenarios: list[Scenario], published: Scenario) -> list[str]
             f"The printed plan, after the reorder, has {published.late_packed} late orders."
         )
         break
+    for item in scenarios:
+        if item.operators != 1 or item.handling_minutes != 20:
+            continue
+        lines.append(
+            f"- One operator, 20 minutes on each start and each unload: {item.late_packed} late orders "
+            f"against {base.late_packed} when those visits may overlap. "
+            f"The printed plan does not queue them and has {published.late_packed} late orders."
+        )
+        break
     return lines
 
 
@@ -498,6 +506,9 @@ def _sens_label(item: Scenario, base: Scenario) -> str:
         return f"Late-hour cap {item.late_cap:.0f} h instead of {base.late_cap:.0f} h"
     if item.weight_profile != base.weight_profile:
         return f"Priority weights `{item.weight_profile}` instead of `{base.weight_profile}`"
+    if item.operators != base.operators or item.handling_minutes != base.handling_minutes:
+        head = "unlimited" if item.operators is None else str(item.operators)
+        return f"Operators {head}, handling {item.handling_minutes} min on each start and unload"
     if abs(item.late_tail_eps - base.late_tail_eps) > 1e-9:
         return (
             f"Tail slope {item.late_tail_eps:g} instead of {base.late_tail_eps:g} "

@@ -105,6 +105,8 @@ class Scenario:
     outcomes: tuple[OrderOutcome, ...]
     builds: tuple[Build, ...]
     late_tail_eps: float = LATE_TAIL_EPS
+    operators: int | None = None
+    handling_minutes: int = 0
 
 
 def hours_late(ready: datetime, due: datetime) -> float:
@@ -159,9 +161,29 @@ def present(
     scenarios = _sweep(machines, orders, overrides, plan, PlanSettings)
     count = _best_count(scenarios)
     scored = _best_score(scenarios)
+    seed = count
+    if forced is not None and (forced.operators is not None or forced.handling_minutes > 0):
+        seed = _evaluate(
+            machines,
+            orders,
+            overrides,
+            PlanSettings(
+                rush_policy=count.rush_policy,
+                orientation_policy=count.orientation_policy,
+                packing_density=count.packing_density,
+                cooldown_basis=count.cooldown_basis,
+                use_alternatives=count.use_alternatives,
+                dye_pooling=count.dye_pooling,
+                operators=forced.operators,
+                handling_minutes=forced.handling_minutes,
+            ),
+            plan,
+        )
     published, late_before, late_after, reorder_note = _reorder(
-        machines, orders, overrides, count, plan, PlanSettings
+        machines, orders, overrides, seed, plan, PlanSettings
     )
+    published, search_note = _local_search(machines, orders, overrides, published, plan, PlanSettings)
+    reorder_note = f"{reorder_note} {search_note}"
     _write(scenarios, scenario_path, count, scored)
     gap = technology_hours(machines, orders, published.builds, overrides, published.cooldown_basis)
     lines = [
@@ -251,6 +273,7 @@ def _sweep(machines, orders, overrides, plan, settings_type) -> list[Scenario]:
     add(replace(base, cooldown_basis=other_cool), role="sensitivity")
     add(replace(base, dye_pooling="on"), role="sensitivity")
     add(replace(base, use_alternatives=True), role="sensitivity")
+    add(replace(base, operators=1, handling_minutes=20), role="sensitivity")
     extras: list[Scenario] = []
     unique: list[Scenario] = []
     for item in (count, scored):
@@ -324,6 +347,8 @@ def _evaluate(
         result_report=result.report,
         outcomes=packed.outcomes,
         builds=result.builds,
+        operators=settings.operators,
+        handling_minutes=settings.handling_minutes,
     )
 
 
@@ -339,6 +364,8 @@ def _legal(item: Scenario) -> bool:
         and abs(item.late_cap - LATE_HOUR_CAP) < 1e-9
         and item.weight_profile == "default"
         and abs(item.late_tail_eps - LATE_TAIL_EPS) < 1e-9
+        and item.operators is None
+        and item.handling_minutes == 0
     )
 
 
@@ -401,6 +428,8 @@ def _key(settings) -> tuple:
         round(settings.packing_density, 5),
         settings.dye_pooling,
         settings.use_alternatives,
+        settings.operators,
+        settings.handling_minutes,
     )
 
 
@@ -423,6 +452,8 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
         "packing_density",
         "dye_pooling",
         "use_alternatives",
+        "operators",
+        "handling_minutes",
         "late_cap",
         "late_tail_eps",
         "weight_profile",
@@ -449,6 +480,8 @@ def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scena
                     "packing_density": f"{item.packing_density:.2f}",
                     "dye_pooling": item.dye_pooling,
                     "use_alternatives": str(item.use_alternatives).lower(),
+                    "operators": "" if item.operators is None else str(item.operators),
+                    "handling_minutes": str(item.handling_minutes),
                     "late_cap": f"{item.late_cap:.0f}",
                     "late_tail_eps": f"{item.late_tail_eps:.2f}",
                     "weight_profile": item.weight_profile,
@@ -634,6 +667,41 @@ def _clock(moment: datetime | None) -> str:
     return f"{moment:%Y-%m-%d %H:%M}"
 
 
+def _local_search(machines, orders, overrides, scenario: Scenario, plan, settings_type) -> tuple[Scenario, str]:
+    """Try leading each order that is already past the cap. Keep a try when the score falls and the late count does not rise."""
+
+    hopeless = [
+        item.order_id
+        for item in sorted(scenario.outcomes, key=lambda row: (-row.late_hours, row.order_id))
+        if item.late_hours > LATE_HOUR_CAP + 1e-9
+    ]
+    before = scenario.late_packed
+    current = scenario
+    kept = 0
+    for order_id in hopeless:
+        settings = settings_type(
+            rush_policy=current.rush_policy,
+            orientation_policy=current.orientation_policy,
+            packing_density=current.packing_density,
+            cooldown_basis=current.cooldown_basis,
+            use_alternatives=current.use_alternatives,
+            dye_pooling=current.dye_pooling,
+            lead_order_ids=frozenset({order_id}),
+            operators=current.operators,
+            handling_minutes=current.handling_minutes,
+            force_lead=True,
+        )
+        trial = _evaluate(machines, orders, overrides, settings, plan)
+        if trial.late_packed <= current.late_packed and trial.packed_score + 1e-6 < current.packed_score:
+            current = trial
+            kept += 1
+    note = (
+        f"Local search tried leading each of {len(hopeless)} orders that are more than "
+        f"{LATE_HOUR_CAP:.0f} h late. Accepted {kept}. Late count {before} then {current.late_packed}."
+    )
+    return current, note
+
+
 def _reorder(machines, orders, overrides, scenario: Scenario, plan, settings_type) -> tuple[Scenario, int, int, str]:
     """Put orders that are late by at most one day ahead of the rest, and keep the result if fewer are late."""
 
@@ -658,6 +726,8 @@ def _reorder(machines, orders, overrides, scenario: Scenario, plan, settings_typ
         use_alternatives=scenario.use_alternatives,
         dye_pooling=scenario.dye_pooling,
         lead_order_ids=frozenset(salvage),
+        operators=scenario.operators,
+        handling_minutes=scenario.handling_minutes,
     )
     second = _evaluate(machines, orders, overrides, settings, plan)
     if second.late_packed < before or (

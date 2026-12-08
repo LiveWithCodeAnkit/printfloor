@@ -1,3 +1,5 @@
+Solution: see README_RUN.md
+
 # Coding Exercise: Print-Floor Scheduler
 
 **Time:** up to 3 hours. **AI tools are fully allowed** (ChatGPT, Claude, Copilot, anything). **Any language.**

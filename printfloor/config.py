@@ -27,8 +27,10 @@ OPERATOR_WINDOW_END = time(20, 0)
 # Same visit may unload a finished build and start the next one (AGENT_PLAN §2.2).
 UNLOAD_MINUTES = 0
 
-# Headcount is not in the data. None means "do not constrain starts by operator count".
+# None means starts and unloads are not queued. A finite headcount queues them
+# only when HANDLING_MINUTES is positive. Zero minutes leaves the plan unchanged.
 OPERATOR_CONCURRENCY: int | None = None
+HANDLING_MINUTES = 0
 
 # Post-processing team (README line 33). Lunch clock time is not in the README;
 # AGENT_PLAN §2.5 sets 12:00–13:00. A technician-day is 8 hours after that lunch.
