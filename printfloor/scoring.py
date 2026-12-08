@@ -15,6 +15,8 @@ from pathlib import Path
 from printfloor.config import (
     BED_PACK_FRACTION,
     HORIZON_END,
+    LATE_HOUR_CAP,
+    LATE_HOUR_CAPS,
     LATE_PENALTY_HOURS,
     ORIENTATION_POLICIES,
     PACKING_DENSITIES,
@@ -22,6 +24,7 @@ from printfloor.config import (
     PRIORITY_WEIGHTS,
     RUSH_POLICIES,
     SLS_COOLDOWN_BASIS,
+    WEIGHT_PROFILES,
 )
 from printfloor.models import Build, Machine, Order, Overrides
 from printfloor.postproc import OrderOutcome, PackResult, pack_orders
@@ -35,23 +38,37 @@ __all__ = [
 ]
 
 
-def lateness_score(priority: str, late_hours: float, late_penalty: float = LATE_PENALTY_HOURS) -> float:
-    """`weight * (late_penalty + late_hours)` when the order is late, else 0.
+def lateness_score(
+    priority: str,
+    late_hours: float,
+    late_penalty: float = LATE_PENALTY_HOURS,
+    cap: float = LATE_HOUR_CAP,
+    weights: dict[str, int] | None = None,
+) -> float:
+    """`weight * (late_penalty + min(late_hours, cap))` when late, else 0.
 
-    `late_hours` is 0 when parts are ready (or packed) at or before the due time.
+    Hours above `cap` do not raise the score. An order that cannot finish on
+    its due day is already late; the 100th late hour must not outweigh other orders.
     """
 
     if late_hours <= 1e-9:
         return 0.0
-    if priority not in PRIORITY_WEIGHTS:
+    table = PRIORITY_WEIGHTS if weights is None else weights
+    if priority not in table:
         raise ValueError(f"unknown priority {priority!r}")
-    return PRIORITY_WEIGHTS[priority] * (late_penalty + late_hours)
+    if cap <= 0:
+        raise ValueError("late-hour cap must be positive")
+    return table[priority] * (late_penalty + min(late_hours, cap))
 
 
-def total_score(rows: list[tuple[str, float]] | tuple[tuple[str, float], ...]) -> float:
+def total_score(
+    rows: list[tuple[str, float]] | tuple[tuple[str, float], ...],
+    cap: float = LATE_HOUR_CAP,
+    weights: dict[str, int] | None = None,
+) -> float:
     """Sum of `lateness_score` over `(priority, late_hours)` rows."""
 
-    return sum(lateness_score(priority, late_hours) for priority, late_hours in rows)
+    return sum(lateness_score(priority, late_hours, cap=cap, weights=weights) for priority, late_hours in rows)
 
 
 @dataclass(frozen=True)
@@ -62,6 +79,9 @@ class Scenario:
     packing_density: float
     dye_pooling: str
     use_alternatives: bool
+    late_cap: float
+    weight_profile: str
+    role: str
     ready_score: float
     packed_score: float
     late_ready: int
@@ -124,73 +144,126 @@ def present(
     """Score the sweep, write `scenario_path`, and return the chosen plan's text."""
 
     from printfloor.planner import PlanSettings, plan
+    from printfloor.report import write_outputs
 
     scenarios = _sweep(machines, orders, overrides, plan, PlanSettings)
-    _write(scenarios, scenario_path)
-    winner = _best(scenarios)
-    shown = winner
-    note = ""
-    if forced is not None:
-        shown = _evaluate(machines, orders, overrides, forced, plan)
-        note = (
-            f"The flags requested {forced.rush_policy} / {forced.orientation_policy} / "
-            f"density {forced.packing_density:g}. The lowest packed score in the table is "
-            f"{winner.rush_policy} / {winner.orientation_policy} / density {winner.packing_density:g}."
-        )
+    count = _best_count(scenarios)
+    scored = _best_score(scenarios)
+    published, late_before, late_after, reorder_note = _reorder(
+        machines, orders, overrides, count, plan, PlanSettings
+    )
+    _write(scenarios, scenario_path, count, scored)
+    gap = technology_hours(machines, orders, published.builds, overrides)
     lines = [
-        _table(scenarios, winner),
+        _comparison(count, scored),
+        "",
+        reorder_note,
+        "",
+        _table(scenarios, count, scored),
+        "",
+        _hours_text(gap),
         "",
         _hog_paragraph(machines, orders, scenarios),
         "",
     ]
-    if note:
-        lines.append(note)
+    if forced is not None:
+        lines.append(
+            f"Flags requested {forced.rush_policy} / {forced.orientation_policy} / "
+            f"density {forced.packing_density:g}. The printed schedule stays the fewest-late "
+            f"README-legal plan ({count.rush_policy}, {count.orientation_policy}, density 0.35)."
+        )
         lines.append("")
-    lines.append(shown.result_report)
+    lines.append(published.result_report)
     lines.append("")
-    lines.append(_summary(machines, orders, overrides, shown))
+    lines.append(_summary(machines, orders, overrides, published))
     lines.append("")
     lines.append(f"Sweep rows written to {scenario_path.as_posix()}.")
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    write_outputs(
+        scenario_path.parent,
+        machines,
+        orders,
+        overrides,
+        published,
+        scored,
+        scenarios,
+        gap,
+        reorder_note,
+        late_before,
+        late_after,
+    )
+    return text
 
 
 def _sweep(machines, orders, overrides, plan, settings_type) -> list[Scenario]:
+    """Legal rows are 35%, cool-down full, alternatives off, dye off, cap 24, default weights.
+
+    Density 0.30/0.40, the other cool-down, alternatives, dye, cap 48, and equal
+    weights are sensitivity. They are printed and cannot become the plan.
+    """
+
     found: list[Scenario] = []
     seen: set[tuple] = set()
 
-    def add(settings) -> None:
+    def add(settings, role: str = "eligible") -> None:
         key = _key(settings)
         if key in seen:
             return
         seen.add(key)
-        found.append(_evaluate(machines, orders, overrides, settings, plan))
+        found.append(_evaluate(machines, orders, overrides, settings, plan, role=role))
 
     for rush in RUSH_POLICIES:
         for orientation in ORIENTATION_POLICIES:
-            add(settings_type(rush_policy=rush, orientation_policy=orientation))
-    winner = _best(found)
+            add(
+                settings_type(
+                    rush_policy=rush,
+                    orientation_policy=orientation,
+                    packing_density=BED_PACK_FRACTION,
+                    cooldown_basis=SLS_COOLDOWN_BASIS,
+                    use_alternatives=False,
+                    dye_pooling="off",
+                )
+            )
+    count = _best_count(found)
+    scored = _best_score(found)
     base = settings_type(
-        rush_policy=winner.rush_policy,
-        orientation_policy=winner.orientation_policy,
-        packing_density=winner.packing_density,
-        cooldown_basis=winner.cooldown_basis,
-        dye_pooling=winner.dye_pooling,
-        use_alternatives=winner.use_alternatives,
+        rush_policy=count.rush_policy,
+        orientation_policy=count.orientation_policy,
+        packing_density=BED_PACK_FRACTION,
+        cooldown_basis=SLS_COOLDOWN_BASIS,
+        use_alternatives=False,
+        dye_pooling="off",
     )
-    if SLS_COOLDOWN_BASIS == "full":
-        add(replace(base, cooldown_basis="excl_warmup"))
-    else:
-        add(replace(base, cooldown_basis="full"))
     for density in PACKING_DENSITIES:
-        add(replace(base, packing_density=density))
-    add(replace(base, dye_pooling="on"))
-    add(replace(base, use_alternatives=True))
-    return found
+        if abs(density - BED_PACK_FRACTION) > 1e-9:
+            add(replace(base, packing_density=density), role="sensitivity")
+    other_cool = "excl_warmup" if SLS_COOLDOWN_BASIS == "full" else "full"
+    add(replace(base, cooldown_basis=other_cool), role="sensitivity")
+    add(replace(base, dye_pooling="on"), role="sensitivity")
+    add(replace(base, use_alternatives=True), role="sensitivity")
+    extras: list[Scenario] = []
+    for item in (count, scored):
+        for cap in LATE_HOUR_CAPS:
+            if abs(cap - LATE_HOUR_CAP) < 1e-9:
+                continue
+            extras.append(_rescore(item, cap, "default", "sensitivity"))
+        extras.append(_rescore(item, LATE_HOUR_CAP, "equal", "sensitivity"))
+    return found + extras
 
 
-def _evaluate(machines, orders, overrides, settings, plan) -> Scenario:
+def _evaluate(
+    machines,
+    orders,
+    overrides,
+    settings,
+    plan,
+    role: str = "eligible",
+    late_cap: float = LATE_HOUR_CAP,
+    weight_profile: str = "default",
+) -> Scenario:
     result = plan(machines, orders, overrides, settings)
     packed: PackResult = pack_orders(orders, result.builds, settings.dye_pooling)
+    weights = WEIGHT_PROFILES[weight_profile]
     by_outcome = {item.order_id: item for item in packed.outcomes}
     ready_rows: list[tuple[str, float]] = []
     packed_rows: list[tuple[str, float]] = []
@@ -217,8 +290,11 @@ def _evaluate(machines, orders, overrides, settings, plan) -> Scenario:
         packing_density=settings.packing_density,
         dye_pooling=settings.dye_pooling,
         use_alternatives=settings.use_alternatives,
-        ready_score=total_score(ready_rows),
-        packed_score=total_score(packed_rows),
+        late_cap=late_cap,
+        weight_profile=weight_profile,
+        role=role,
+        ready_score=total_score(ready_rows, cap=late_cap, weights=weights),
+        packed_score=total_score(packed_rows, cap=late_cap, weights=weights),
         late_ready=len(ready_late),
         late_packed=len(packed_late),
         print_limited=print_n,
@@ -233,19 +309,61 @@ def _evaluate(machines, orders, overrides, settings, plan) -> Scenario:
     )
 
 
-def _best(scenarios: list[Scenario]) -> Scenario:
-    return min(
-        scenarios,
-        key=lambda item: (
-            item.packed_score,
-            item.ready_score,
-            item.rush_policy,
-            item.orientation_policy,
-            item.cooldown_basis,
-            item.packing_density,
-            item.dye_pooling,
-            item.use_alternatives,
-        ),
+def _legal(item: Scenario) -> bool:
+    """README packing, the locked cool-down, and no customer-spec change."""
+
+    return (
+        item.role == "eligible"
+        and abs(item.packing_density - BED_PACK_FRACTION) < 1e-9
+        and item.cooldown_basis == SLS_COOLDOWN_BASIS
+        and item.use_alternatives is False
+        and item.dye_pooling == "off"
+        and abs(item.late_cap - LATE_HOUR_CAP) < 1e-9
+        and item.weight_profile == "default"
+    )
+
+
+def _tie(item: Scenario) -> tuple:
+    return (
+        item.rush_policy,
+        item.orientation_policy,
+        item.cooldown_basis,
+        item.packing_density,
+        item.dye_pooling,
+        item.use_alternatives,
+    )
+
+
+def _best_score(scenarios: list[Scenario]) -> Scenario:
+    legal = [item for item in scenarios if _legal(item)]
+    if not legal:
+        raise RuntimeError("no README-legal scenario")
+    return min(legal, key=lambda item: (item.packed_score, item.late_packed, item.ready_score, _tie(item)))
+
+
+def _best_count(scenarios: list[Scenario]) -> Scenario:
+    legal = [item for item in scenarios if _legal(item)]
+    if not legal:
+        raise RuntimeError("no README-legal scenario")
+    return min(legal, key=lambda item: (item.late_packed, item.packed_score, item.ready_score, _tie(item)))
+
+
+def _rescore(scenario: Scenario, cap: float, profile: str, role: str) -> Scenario:
+    weights = WEIGHT_PROFILES[profile]
+    ready_rows: list[tuple[str, float]] = []
+    packed_rows: list[tuple[str, float]] = []
+    for item in scenario.outcomes:
+        if item.kind == "unscheduled" or item.parts_ready is None:
+            continue
+        ready_rows.append((item.priority, hours_late(item.parts_ready, item.due)))
+        packed_rows.append((item.priority, item.late_hours))
+    return replace(
+        scenario,
+        late_cap=cap,
+        weight_profile=profile,
+        role=role,
+        ready_score=total_score(ready_rows, cap=cap, weights=weights),
+        packed_score=total_score(packed_rows, cap=cap, weights=weights),
     )
 
 
@@ -260,16 +378,27 @@ def _key(settings) -> tuple:
     )
 
 
-def _write(scenarios: list[Scenario], path: Path) -> None:
-    winner = _best(scenarios)
+def _mark(item: Scenario, count: Scenario, scored: Scenario) -> str:
+    names: list[str] = []
+    if item is count:
+        names.append("count")
+    if item is scored:
+        names.append("score")
+    return "+".join(names) if names else "no"
+
+
+def _write(scenarios: list[Scenario], path: Path, count: Scenario, scored: Scenario) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fields = [
+        "role",
         "rush_policy",
         "orientation_policy",
         "sls_cooldown_basis",
         "packing_density",
         "dye_pooling",
         "use_alternatives",
+        "late_cap",
+        "weight_profile",
         "ready_score",
         "packed_score",
         "late_ready",
@@ -286,12 +415,15 @@ def _write(scenarios: list[Scenario], path: Path) -> None:
         for item in scenarios:
             writer.writerow(
                 {
+                    "role": item.role,
                     "rush_policy": item.rush_policy,
                     "orientation_policy": item.orientation_policy,
                     "sls_cooldown_basis": item.cooldown_basis,
                     "packing_density": f"{item.packing_density:.2f}",
                     "dye_pooling": item.dye_pooling,
                     "use_alternatives": str(item.use_alternatives).lower(),
+                    "late_cap": f"{item.late_cap:.0f}",
+                    "weight_profile": item.weight_profile,
                     "ready_score": f"{item.ready_score:.2f}",
                     "packed_score": f"{item.packed_score:.2f}",
                     "late_ready": item.late_ready,
@@ -300,33 +432,70 @@ def _write(scenarios: list[Scenario], path: Path) -> None:
                     "labour_limited": item.labour_limited,
                     "spill_builds": item.spill_builds,
                     "n_builds": item.n_builds,
-                    "chosen": "yes" if item is winner else "no",
+                    "chosen": _mark(item, count, scored),
                 }
             )
 
 
-def _table(scenarios: list[Scenario], winner: Scenario) -> str:
+def _table(scenarios: list[Scenario], count: Scenario, scored: Scenario) -> str:
     lines = [
-        "Full-week weighted scores. Ready is parts-ready versus due "
-        "(MJF ready = unload + 6 h). Packed is technician pack versus due.",
-        "The default plan is the lowest packed score.",
+        "Scores use weight x (1 h + min(late hours, 24 h)). Hours past 24 do not add.",
+        "Eligible rows are packing 0.35, cool-down full, alternatives off, dye off.",
+        "Density 0.30 and 0.40, the other cool-down, dye, alternatives, cap 48, and equal weights are sensitivity. They are not the plan.",
         (
-            f"{'':1} {'rush':<12} {'orient':<16} {'cool':<12} {'dens':>5} "
-            f"{'dye':<4} {'alt':<5} {'ready':>10} {'packed':>10} {'late':>5} {'spill':>5}"
+            f"{'':6} {'role':<11} {'rush':<12} {'orient':<16} {'cool':<12} {'dens':>5} "
+            f"{'cap':>4} {'w':<7} {'packed':>10} {'late':>5}"
         ),
     ]
     for item in scenarios:
-        mark = "*" if item is winner else " "
+        mark = _mark(item, count, scored)
         lines.append(
-            f"{mark} {item.rush_policy:<12} {item.orientation_policy:<16} {item.cooldown_basis:<12} "
-            f"{item.packing_density:5.2f} {item.dye_pooling:<4} {str(item.use_alternatives).lower():<5} "
-            f"{item.ready_score:10.2f} {item.packed_score:10.2f} {item.late_packed:5d} {item.spill_builds:5d}"
+            f"{mark:<6} {item.role:<11} {item.rush_policy:<12} {item.orientation_policy:<16} "
+            f"{item.cooldown_basis:<12} {item.packing_density:5.2f} {item.late_cap:4.0f} "
+            f"{item.weight_profile:<7} {item.packed_score:10.2f} {item.late_packed:5d}"
         )
-    lines.append(
-        f"Chosen: {winner.rush_policy}, {winner.orientation_policy}, cooldown {winner.cooldown_basis}, "
-        f"density {winner.packing_density:.2f}, dye {winner.dye_pooling}, "
-        f"alternatives {str(winner.use_alternatives).lower()}."
-    )
+    return "\n".join(lines)
+
+
+def _comparison(count: Scenario, scored: Scenario) -> str:
+    same = count is scored
+    lines = [
+        "Two plans, both inside the README (35% packing, cool-down full, alternatives off).",
+        (
+            f"Fewest late orders: {count.rush_policy}, {count.orientation_policy}, "
+            f"late {count.late_packed}, capped score {count.packed_score:.2f}."
+        ),
+        (
+            f"Lowest capped score: {scored.rush_policy}, {scored.orientation_policy}, "
+            f"late {scored.late_packed}, capped score {scored.packed_score:.2f}."
+        ),
+    ]
+    if same:
+        lines.append("Both objectives pick the same schedule.")
+    else:
+        lines.append(
+            "The schedule printed below is the fewest-late plan. "
+            "The lower score is not used when it makes more orders late."
+        )
+    both = set(count.packed_late_ids) & set(scored.packed_late_ids)
+    rushes: list[str] = []
+    by_id = {item.order_id: item for item in count.outcomes}
+    for order_id in sorted(both):
+        item = by_id.get(order_id)
+        if item is None or item.priority != "Rush":
+            continue
+        rushes.append(
+            f"{order_id} due {_clock(item.due)}, packed {_clock(item.packed_at)}, "
+            f"{item.late_hours:.1f} h late on the fewest-late plan"
+        )
+    if rushes:
+        lines.append(
+            "Rush orders late in both plans, so cutting their extra hours is not worth other customers: "
+            + "; ".join(rushes)
+            + "."
+        )
+    elif both:
+        lines.append("Orders late in both plans: " + ", ".join(sorted(both)) + ".")
     return "\n".join(lines)
 
 
@@ -435,3 +604,185 @@ def _clock(moment: datetime | None) -> str:
     if moment is None:
         return "-"
     return f"{moment:%Y-%m-%d %H:%M}"
+
+
+def _reorder(machines, orders, overrides, scenario: Scenario, plan, settings_type) -> tuple[Scenario, int, int, str]:
+    """Put orders that are late by at most one day ahead of the rest, and keep the result if fewer are late."""
+
+    salvage = [
+        item.order_id
+        for item in scenario.outcomes
+        if item.late_hours > 1e-9 and item.late_hours <= LATE_HOUR_CAP + 1e-9
+    ]
+    before = scenario.late_packed
+    if not salvage:
+        return (
+            scenario,
+            before,
+            before,
+            f"Reorder not run: no late order is inside the {LATE_HOUR_CAP:.0f} h cap, so there is nothing a swap of queue position can still save.",
+        )
+    settings = settings_type(
+        rush_policy=scenario.rush_policy,
+        orientation_policy=scenario.orientation_policy,
+        packing_density=scenario.packing_density,
+        cooldown_basis=scenario.cooldown_basis,
+        use_alternatives=scenario.use_alternatives,
+        dye_pooling=scenario.dye_pooling,
+        lead_order_ids=frozenset(salvage),
+    )
+    second = _evaluate(machines, orders, overrides, settings, plan)
+    if second.late_packed < before or (
+        second.late_packed == before and second.packed_score + 1e-6 < scenario.packed_score
+    ):
+        note = (
+            f"Reorder: scheduling the {len(salvage)} orders that are late by at most {LATE_HOUR_CAP:.0f} h "
+            f"first cut the late count from {before} to {second.late_packed}."
+        )
+        return second, before, second.late_packed, note
+    note = (
+        f"Reorder: scheduling those {len(salvage)} orders first left the late count at {before}. "
+        "The gap below is not something a one-pass reorder removes."
+    )
+    return scenario, before, before, note
+
+
+@dataclass(frozen=True)
+class TechHours:
+    technology: str
+    lower_bound: float
+    actual_occupy: float
+    print_span: float
+    window_wait: float
+    changeover: float
+    flexible: float
+    past_due: float
+    height_extra: float
+    idle: float
+
+
+def technology_hours(
+    machines: tuple[Machine, ...],
+    orders: tuple[Order, ...],
+    builds: tuple[Build, ...],
+    overrides: Overrides,
+) -> tuple[TechHours, ...]:
+    """Lower bound of work that cannot leave a technology, against hours the schedule actually spent."""
+
+    from printfloor.geometry import lowest_orientation
+    from printfloor.planner import _feasible
+    from printfloor.timing import changeover_minutes, minimum_occupancy_hours, occupancy_hours
+
+    by_id = {order.order_id: order for order in orders}
+    techs: list[str] = []
+    for machine in machines:
+        if machine.technology not in techs:
+            techs.append(machine.technology)
+    rows: list[TechHours] = []
+    idle = machine_idle_hours(machines, builds, overrides)
+    for technology in techs:
+        of_tech = [machine for machine in machines if machine.technology == technology]
+        lower = _trapped_hours(orders, machines, technology, _feasible, minimum_occupancy_hours, changeover_minutes)
+        occupy = 0.0
+        printing = 0.0
+        waiting = 0.0
+        change = 0.0
+        flexible = 0.0
+        past = 0.0
+        extra = 0.0
+        for build in builds:
+            if build.technology != technology or build.start is None or build.unload is None:
+                continue
+            hours = (build.unload - build.start).total_seconds() / 3600
+            occupy += hours
+            if build.print_end is not None:
+                printing += max(0.0, (build.print_end - build.start).total_seconds() / 3600)
+                waiting += max(0.0, (build.unload - build.print_end).total_seconds() / 3600)
+            if build.changeover_start is not None and build.changeover_end is not None:
+                change += (build.changeover_end - build.changeover_start).total_seconds() / 3600
+            contents = [by_id[order_id] for order_id, _count in build.contents if order_id in by_id]
+            if any(len({item.technology for item in _feasible(order, machines)}) > 1 for order in contents):
+                flexible += hours
+            if contents and all(order.due < PLAN_START for order in contents):
+                past += hours
+            if build.height_mm is not None and contents:
+                lows = []
+                machine = next(item for item in of_tech if item.machine_id == build.machine_id)
+                for order in contents:
+                    orient = lowest_orientation(order.bbox_x_mm, order.bbox_y_mm, order.bbox_z_mm, machine)
+                    if orient is not None:
+                        lows.append(orient.height_mm)
+                if lows:
+                    need = max(lows)
+                    gap = occupancy_hours(technology, build.height_mm) - occupancy_hours(technology, need)
+                    if gap > 0:
+                        extra += gap
+        idle_hours = sum(idle.get(machine.machine_id, 0.0) for machine in of_tech)
+        rows.append(
+            TechHours(technology, lower, occupy, printing, waiting, change, flexible, past, extra, idle_hours)
+        )
+    return tuple(rows)
+
+
+def _trapped_hours(orders, machines, technology, feasible_fn, minimum_fn, changeover_fn) -> float:
+    total = 0.0
+    materials: set[str] = set()
+    loaded: set[str] = set()
+    tech_machines = [machine for machine in machines if machine.technology == technology]
+    for machine in tech_machines:
+        loaded.add(machine.material_loaded)
+    for order in orders:
+        if order.due < PLAN_START:
+            continue
+        feasible = feasible_fn(order, machines)
+        techs = {machine.technology for machine in feasible}
+        if techs != {technology}:
+            continue
+        hours = [minimum_fn(order, machine, "best_throughput") for machine in feasible]
+        present = [item for item in hours if item is not None]
+        if not present:
+            continue
+        total += min(present)
+        materials.add(order.material)
+    missing = materials - loaded
+    if missing and tech_machines:
+        best: float | None = None
+        for material in missing:
+            for machine in tech_machines:
+                minutes = changeover_fn(machine, material)
+                if minutes <= 0:
+                    continue
+                hours = minutes / 60
+                if best is None or hours < best:
+                    best = hours
+        if best is not None:
+            total += best
+    return total
+
+
+def _hours_text(rows: tuple[TechHours, ...]) -> str:
+    lines = [
+        "Machine-hours by technology. Lower bound = work that cannot move to another technology,",
+        "at best_throughput, past-due excluded, plus at most one changeover.",
+        "Actual = start to unload, including the wait until an operator can unload. Print is start to print-end.",
+        "Window = unload minus print-end: the machine is still occupied, waiting for 08:00.",
+        "The lower bound is print time only, so Window is the first reason Actual is larger.",
+        "Flexible = actual hours on a build that also holds an order which could run on another technology.",
+        "Past-due = actual hours on builds whose every order was already due before Monday.",
+        "Taller = print time above the tallest part's lowest face. best_throughput stands parts up on purpose.",
+        "Idle = free hours inside the week. It is not included in Actual.",
+        f"{'tech':<6} {'lower':>8} {'actual':>8} {'print':>8} {'window':>8} {'change':>8} {'flex':>8} {'past':>8} {'taller':>8} {'idle':>8}",
+    ]
+    for row in rows:
+        lines.append(
+            f"{row.technology:<6} {row.lower_bound:8.1f} {row.actual_occupy:8.1f} {row.print_span:8.1f} "
+            f"{row.window_wait:8.1f} {row.changeover:8.1f} {row.flexible:8.1f} {row.past_due:8.1f} "
+            f"{row.height_extra:8.1f} {row.idle:8.1f}"
+        )
+    lines.append(
+        "Actual exceeds the lower bound when unload waits for the operator window, a past-due order is still "
+        "printed, a build is taller than its lowest face, or the dispatch uses more builds than an empty-floor "
+        "minimum. Idle does not explain that gap. A flexible column of zero means the extra hours are not "
+        "orders that could have moved to another technology."
+    )
+    return "\n".join(lines)

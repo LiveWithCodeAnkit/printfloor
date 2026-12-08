@@ -1,0 +1,2 @@
+order_id,customer,part_name,qty,material,finish,allowed_technology,bbox_x_mm,bbox_y_mm,bbox_z_mm,part_volume_cm3,due_date,due_time,priority,notes
+ORD-2001,Northwind,Demo bracket,2,PA12,Raw,SLS|MJF,40,30,20,5,2027-01-13,17:30,Rush,Added on Tuesday morning

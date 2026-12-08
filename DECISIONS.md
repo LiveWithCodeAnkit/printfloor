@@ -67,6 +67,14 @@ Each line is the choice, then the alternative that was rejected.
 
 19. **Technicians are scheduled after the print plan.** Three people, atomic blocks, lunch, dye per order unless pooling is on, QC after that order's parts. An order is print-limited when the parts are not ready by the due time, or a free bench at parts-ready would still miss. It is labour-limited when that free bench would have made the due and the queue did not. Idle hours are the gaps from each machine's Monday free time to Saturday 20:00. Busy time outside that window is not idle.
 
+20. **The printed plan stays inside the README.** Packing density 0.35, SLS cool-down `full`, and `use_alternatives` false are fixed for the schedule that is printed. Density 0.30 and 0.40 are a sensitivity table only. 0.40 packs past the "~35%" the README allows, so a score that uses it is not a plan the floor can run. Decision 12's sweep still records those values. It does not let them win.
+
+21. **Late hours are capped at 24.** The score is `weight × (1 h + min(late_hours, 24))`. Hours past one day do not add. The uncapped sum in decision 11 made a Rush order that is late in every feasible plan (it is due Monday and takes more than Monday) worth about 100 points per extra hour, which is more than a dozen other late orders. A 48 h cap and equal weights are sensitivity rows, not the default. The report shows two legal plans: fewest late orders, and lowest capped score. The printed schedule is the fewest late orders. A one-pass reorder then tries those orders that are late by at most 24 h at the front of the queue, and keeps the result only when the late count falls.
+
+22. **A technology's lower bound is not the hours the schedule spends.** The bound is work that cannot move to another technology, at `best_throughput`, past-due excluded, plus one changeover. Actual hours are every build start-to-unload on that technology, including flexible work, past-due work, extra changeovers, and builds taller than their parts. Idle time is reported beside that gap and is not part of it.
+
+23. **Replan freezes a build whose start is already past, and scraps one that is still on a machine the event has taken down.** The parts of a scrapped build go back to the pool. The planner cannot leave a hole in the middle of a week, so a down window that contains `now` holds that machine until the window ends.
+
 ### Not decided yet
 
 Campaign timing for PA11 and TPU, and whether a 70-minute paint block is the right atomic unit, wait for a later milestone. M3 pays a material change when the loaded material differs. It does not yet batch PA11 and TPU to avoid a second clean.

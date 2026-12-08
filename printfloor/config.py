@@ -148,14 +148,20 @@ POST_TASK_CHUNK_MINUTES = 60
 
 
 # --- Objective and urgency (AGENT_PLAN §4.1, §4.2) ---
-# One sum, not a lexicographic sort. A late order scores
-# weight * (LATE_PENALTY_HOURS + late_hours). An on-time order scores 0.
-# The penalty is one hour, so "late at all" costs the same as one extra hour
-# of that priority, and both are multiplied by the weight.
+# A late order scores weight * (LATE_PENALTY_HOURS + min(late_hours, cap)).
+# On time scores 0. Hours past the cap do not raise the score: an order that
+# is already a day late stays late, and further hours must not buy the right
+# to make other orders late. The cap is one working day. 48 h is sensitivity.
 
 PRIORITY_WEIGHTS: dict[str, int] = {"Rush": 100, "High": 10, "Normal": 1}
+WEIGHT_PROFILES: dict[str, dict[str, int]] = {
+    "default": PRIORITY_WEIGHTS,
+    "equal": {"Rush": 1, "High": 1, "Normal": 1},
+}
 PRIORITY_BONUS_HOURS: dict[str, float] = {"Rush": 48.0, "High": 12.0, "Normal": 0.0}
 LATE_PENALTY_HOURS = 1.0
+LATE_HOUR_CAP = 24.0
+LATE_HOUR_CAPS = (24.0, 48.0)
 
 # asap: the most urgent order may take a machine that is the only home of a
 # later order. defer: refuse a build that would push a still-savable one-machine
@@ -163,13 +169,13 @@ LATE_PENALTY_HOURS = 1.0
 # that only machine (the taller pose on the other machine). yield_long: a
 # one-part order that occupies its only machine for LONG_BUILD_HOURS or more
 # waits until other orders that fit there are placed, and may finish late.
-# There is no locked winner. `plan` with no policy re-scores the full week.
+# `plan` with no flags re-scores the README-legal rows and prints the fewest late orders.
 RushPolicy = Literal["asap", "defer", "alt_machine", "yield_long"]
 RUSH_POLICIES = ("asap", "defer", "alt_machine", "yield_long")
 # Starting point for a single plan() call. `printfloor plan` with no flags
-# re-scores the week and may pick another policy. On this floor yield_long
-# beats defer: defer is the Saturday rush.
-RUSH_POLICY: RushPolicy = "yield_long"
+# re-scores only the README-legal rows (35%, cool-down full, alternatives off)
+# and prints the fewest-late schedule, not the uncapped weighted one.
+RUSH_POLICY: RushPolicy = "defer"
 LONG_BUILD_HOURS = 24.0
 
 # Subtracted inside the urgency estimate. 0 until a reviewer names a real buffer.

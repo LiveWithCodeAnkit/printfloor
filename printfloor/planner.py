@@ -64,6 +64,8 @@ class PlanSettings:
     cooldown_basis: CooldownBasis = SLS_COOLDOWN_BASIS
     use_alternatives: bool = False
     dye_pooling: str = DYE_POOLING
+    # Filled by the reorder pass from the previous run. Empty during the sweep.
+    lead_order_ids: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if self.rush_policy not in RUSH_POLICIES:
@@ -159,7 +161,14 @@ def plan(
         if len(filtered) != len(pool):
             pool = filtered
             pool_name = "ahead of a long one-part order"
-        seed = min(pool, key=lambda order: (_slack(order, remaining[order.order_id], machines, settings), order.order_id))
+        seed = min(
+            pool,
+            key=lambda order: (
+                0 if order.order_id in settings.lead_order_ids else 1,
+                _slack(order, remaining[order.order_id], machines, settings),
+                order.order_id,
+            ),
+        )
         placed = _place_seed(
             seed,
             remaining,
@@ -612,7 +621,7 @@ def _render(
             f"orientation_policy={settings.orientation_policy}  sls_cooldown={settings.cooldown_basis}"
         ),
         (
-            "Objective: weight × (1 h + late hours) for each late order. On time scores 0. "
+            "Objective: weight × (1 h + min(late hours, 24 h)) for each late order. On time scores 0. "
             "Lateness is parts-ready versus due. MJF parts are ready at unload plus the off-machine cool. "
             "SLS cool-down is already inside the occupancy, so those parts are ready at unload."
         ),
@@ -710,7 +719,7 @@ def _conflict_report(
                 )
         lines.append(
             f"Lowest weighted sum is option {winner[0]} ({winner[2]:.2f}). "
-            "weight × (1 h + late hours), on time scores 0. "
+            "weight × (1 h + min(late hours, 24 h)), on time scores 0. "
             "The sum only scores this pair. It does not count the other jobs the second machine would have run."
         )
         lines.append(_plan_match(builds, unique, rival, only.machine_id, alt.machine_id, settings))

@@ -116,9 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     plan_cmd.add_argument("--packing-density", type=float, default=None)
     plan_cmd.add_argument("--orientation-policy", default=None, choices=ORIENTATION_POLICIES)
 
-    replan = sub.add_parser("replan", help="Freeze the past and re-plan (later milestone)")
+    replan = sub.add_parser("replan", help="Freeze builds that already started and plan the rest")
     replan.add_argument("--now", required=True)
     replan.add_argument("--event", action="append", default=[])
+    replan.add_argument("--schedule", default="out/schedule.json")
 
     args = parser.parse_args(argv)
     if args.command == "show":
@@ -153,6 +154,24 @@ def main(argv: list[str] | None = None) -> int:
         from printfloor.scoring import present
 
         print(present(machines, orders, overrides, forced, Path("out") / "scenarios.csv"))
+        return 0
+    if args.command == "replan":
+        from datetime import datetime
+
+        from printfloor.replan import load_schedule, replan_text
+
+        schedule_path = Path(args.schedule)
+        if not schedule_path.exists():
+            print("No schedule yet. Run plan first.", file=sys.stderr)
+            return 2
+        now = datetime.fromisoformat(args.now)
+        machines, orders = load_floor()
+        overrides = load_overrides()
+        text = replan_text(machines, orders, overrides, load_schedule(schedule_path), now, args.event)
+        diff_path = Path("out") / "replan_diff.md"
+        diff_path.parent.mkdir(parents=True, exist_ok=True)
+        diff_path.write_text(text, encoding="utf-8")
+        print(text)
         return 0
     print(f"{args.command} is not implemented yet.", file=sys.stderr)
     return 2

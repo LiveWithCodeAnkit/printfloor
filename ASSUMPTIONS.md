@@ -77,3 +77,9 @@ Append-only log. Later milestones add to this file; they do not quietly replace 
 33. **Dye pooling on runs one shared batch at a time** for parts whose prep is already done. It does not wait for a later order to fill the 200. Pooling off keeps each order's batches to itself.
 
 34. **An order whose parts are ready after 17:00 and whose due is still that afternoon** is a technician-gap. The bench is closed, so the pack misses. That is labour-limited, not a print miss, when the parts themselves were ready before the due time.
+
+35. **The schedule that is printed uses packing fraction 0.35.** 0.30 and 0.40 are measured and shown. They are not selected. Cool-down `full` and substitutions off are fixed the same way.
+
+36. **Each order contributes at most 24 late hours to the score.** The weight still multiplies that. A second profile with every priority weighted 1 is only a sensitivity row.
+
+37. **Replan does not insert a blackout in the middle of a free machine.** If `now` is inside the down window, the machine's next free time is the end of the window. Builds that started earlier on a machine that is still up are kept as they are.
